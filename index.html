@@ -82,7 +82,7 @@
       <tr><td>HELLO</td><td id="r-hello">-</td></tr>
       <tr><td>BEGIN</td><td id="r-begin">-</td></tr>
       <tr><td>END (보드가 센 수)</td><td id="r-end">-</td></tr>
-      <tr><td>받은 W / B 줄</td><td id="r-got">-</td></tr>
+      <tr><td>받은 W / B 줄 (진행 중 스캔)</td><td id="r-got">-</td></tr>
       <tr><td>끝까지 받았나</td><td id="r-full">-</td></tr>
     </table>
   </section>
@@ -93,7 +93,9 @@
       <div class="b24"><b id="c24">0</b>2.4GHz</div>
       <div class="b5"><b id="c5">0</b>5GHz</div>
     </div>
+    <p class="muted" id="last-done" style="font-weight:600">마지막 완료 스캔: 아직 없음</p>
     <p class="muted" id="band-verdict">아직 스캔 전</p>
+    <p class="muted" id="live-scan"></p>
   </section>
 
   <section class="card" aria-labelledby="h-ls">
@@ -125,7 +127,7 @@
 // 오프라인 캐시 등록 (같은 폴더의 sw.js, 상대 경로). 서버로 보내는 것은 없다.
 // 결과는 window.SWINFO 와 "swinfo" 이벤트로 아래 진단 칸에 전달한다.
 (function () {
-  var APP_VERSION = "0.2.2";
+  var APP_VERSION = "0.2.3";
   window.APP_VERSION = APP_VERSION;
   window.SWINFO = { supported: ("serviceWorker" in navigator), file: location.protocol === "file:", reg: "시도 전", err: "", cached: "?" };
   var v = document.getElementById("app-ver"), st = document.getElementById("offline-state");
@@ -190,23 +192,29 @@
   // ---- BLE ----
   var device = null, rxChar = null, buf = "", lines = [];
   var cnt = { w: 0, b: 0, w24: 0, w5: 0 }, endW = null, endB = null, gotEnd = false;
-  var rawBytes = 0, rawNotify = 0, helloAt = null, scanStartAt = null, scanSentAt = null, ackAt = null, hiInfo = "-", progInfo = "";
+  var scanDone = false, rawBytes = 0, rawNotify = 0, helloAt = null, scanStartAt = null, scanSentAt = null, ackAt = null, hiInfo = "-", progInfo = "";
   var connTime = null, connCount = 0, discs = [], scans = [], curScan = null, lastLine = "(없음)", lastLineAt = null, totalLines = 0;
   function hms(d) { d = d || new Date(); return ("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2)+":"+("0"+d.getSeconds()).slice(-2); }
   var dec = new TextDecoder();
+  var last = null, scanSeq = 0, kinds = { HELLO: 0, BEGIN: 0, PROG: 0, W: 0, B: 0, END: 0, ACK: 0, 기타: 0 };
 
   function setStatus(t) { $("status").textContent = t; }
+  // 진행 중 스캔(cnt)만 BEGIN에서 비운다. 마지막으로 완료된 스캔(last)은 다음 END까지 화면에 그대로 둔다.
   function resetScan() {
     cnt = { w: 0, b: 0, w24: 0, w5: 0 }; endW = null; endB = null; gotEnd = false;
-    $("r-begin").textContent = "-"; $("r-end").textContent = "-"; $("r-full").textContent = "-";
     renderCounts();
   }
   function renderCounts() {
-    $("c24").textContent = cnt.w24; $("c5").textContent = cnt.w5;
-    $("r-got").textContent = "W " + cnt.w + " / B " + cnt.b;
+    var live = !!scanStartAt;
+    $("c24").textContent = last ? last.w24 : 0; $("c5").textContent = last ? last.w5 : 0;
+    $("last-done").textContent = last
+      ? "마지막 완료 스캔 " + last.at + " · Wi-Fi " + last.w + " / BLE " + last.b + " · 2.4GHz " + last.w24 + " / 5GHz " + last.w5 + (last.ok ? "" : " (줄 수 불일치)")
+      : "마지막 완료 스캔: 아직 없음";
+    $("r-got").textContent = live ? ("스캔 중 W " + cnt.w + " / B " + cnt.b + " (보드 최종 수는 END에서 확인)") : (last ? ("마지막: W " + last.w + " / B " + last.b) : "-");
+    $("live-scan").textContent = live ? ("스캔 중 W " + cnt.w + " / B " + cnt.b + " … (위 숫자는 직전 완료 스캔 값)") : "";
     var v = $("band-verdict");
-    if (cnt.w === 0) v.textContent = "아직 스캔 전";
-    else if (cnt.w5 > 0) v.textContent = "5GHz가 보입니다 → 통과";
+    if (!last) v.textContent = "아직 완료된 스캔 없음";
+    else if (last.w5 > 0) v.textContent = "5GHz가 보입니다 → 통과";
     else v.textContent = "5GHz가 0개입니다. 주변에 5GHz 공유기가 있는데도 0이면 문제입니다.";
   }
   function logLine(l) {
@@ -217,12 +225,13 @@
   function handle(l) {
     logLine(l);
     var f = l.split("|");
-    if (f[0] === "BEGIN") { if (curScan) curScan.res = "END 없이 새 BEGIN"; curScan = { at: hms(), w: 0, b: 0, ew: null, eb: null, res: "진행 중" }; scans.push(curScan); }
+    if (f[0] === "BEGIN") { if (curScan) curScan.res = "END 없이 새 BEGIN"; curScan = { at: hms(), w: 0, b: 0, ew: null, eb: null, res: "진행 중" }; curScan.n = ++scanSeq; scans.push(curScan); if (scans.length > 10) scans.shift(); }
     else if (curScan && f[0] === "W") curScan.w++;
     else if (curScan && f[0] === "B") curScan.b++;
     else if (curScan && f[0] === "END") { curScan.ew = parseInt(f[1], 10); curScan.eb = parseInt(f[2], 10); curScan.res = (curScan.ew === curScan.w && curScan.eb === curScan.b) ? "일치" : "불일치"; curScan = null; }
+    kinds[kinds.hasOwnProperty(f[0]) ? f[0] : "기타"]++;
     if (f[0] === "BEGIN") scanStartAt = new Date();
-    if (f[0] === "END") scanStartAt = null;
+    if (f[0] === "END") { scanStartAt = null; scanDone = true; }
     if (f[0] === "PROG") progInfo = f[1] + " " + f[2] + "ms";
     if (f[0] === "ACK") { ackAt = new Date(); $("r-scancmd").textContent = "보냄 " + (scanSentAt ? hms(scanSentAt) : "-") + " → ACK 받음 " + hms(ackAt) + " (" + l + ")"; }
     if (f[0] === "HELLO") { if (!helloAt) helloAt = new Date(); $("r-hello").textContent = f.slice(1).join(" / ") + " (" + hms(helloAt) + ")"; }
@@ -238,6 +247,8 @@
       gotEnd = true; endW = parseInt(f[1], 10); endB = parseInt(f[2], 10);
       $("r-end").textContent = "Wi-Fi " + endW + " / BLE " + endB;
       var okFull = (endW === cnt.w && endB === cnt.b);
+      last = { at: hms(), w: cnt.w, b: cnt.b, w24: cnt.w24, w5: cnt.w5, ok: okFull };
+      renderCounts();
       pill($("r-full"), okFull ? "ok" : "bad", okFull ? "예 – 줄 수 일치" : "아니오 – 받은 W " + cnt.w + "/" + endW + ", B " + cnt.b + "/" + endB);
     }
   }
@@ -257,7 +268,8 @@
     renderDiag();
     setStatus("연결이 끊어졌습니다. [보드 연결]을 다시 누르세요.");
     $("btn-scan").disabled = true; $("btn-disc").disabled = true; $("btn-conn").disabled = false;
-    if (!gotEnd && cnt.w + cnt.b > 0) pill($("r-full"), "bad", "아니오 – 도중에 끊김");
+    if (scanStartAt) { scanStartAt = null; setStatus("스캔 도중 연결이 끊어졌습니다. 마지막 완료 결과는 그대로 남아 있습니다."); }
+    renderCounts();
   }
 
   $("btn-conn").onclick = function () {
@@ -343,10 +355,12 @@
     L.push("끊김(gattserverdisconnected) " + discs.filter(function (x) { return x.indexOf("실패") < 0; }).length + "회: " + (discs.join(" | ") || "없음"));
     L.push("원시 notify: " + rawBytes + " B / " + rawNotify + "회, " + hiInfo + ", 상태: " + $("phase").textContent);
     L.push("받은 줄 합계 " + totalLines + ", 마지막 줄 " + (lastLineAt ? hms(lastLineAt) : "-") + ": " + lastLine);
-    L.push("-- 스캔별 (BEGIN~END) --");
+    L.push("줄 종류: " + Object.keys(kinds).map(function (k) { return k + " " + kinds[k]; }).join(", "));
+    L.push("마지막 완료: " + (last ? last.at + " W" + last.w + "/B" + last.b + " 2.4:" + last.w24 + " 5:" + last.w5 : "없음"));
+    L.push("-- 스캔별 최근 10회 (BEGIN~END) --");
     if (!scans.length) L.push("(스캔 없음)");
     scans.forEach(function (c, i) {
-      L.push("#" + (i + 1) + " " + c.at + " 받음 W" + c.w + "/B" + c.b + (c.ew === null ? "" : " END W" + c.ew + "/B" + c.eb) + " → " + c.res);
+      L.push("#" + c.n + " " + c.at + " 받음 W" + c.w + "/B" + c.b + (c.ew === null ? "" : " END W" + c.ew + "/B" + c.eb) + " → " + c.res);
     });
     $("diag").textContent = L.join("\n");
   }
