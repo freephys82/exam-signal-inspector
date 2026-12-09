@@ -55,7 +55,7 @@
 <body>
 <main>
   <h1>1단계 시험 (C5 점검)</h1>
-  <p class="muted" style="margin:-4px 0 12px">앱 버전 <b id="app-ver"></b> · <span id="offline-state" class="pill warn">오프라인 준비 확인 중</span></p>
+  <p class="muted" style="margin:-4px 0 12px">앱 버전 <b id="app-ver"></b> · <span id="offline-state" class="pill warn">오프라인 저장 확인 중</span></p>
 
   <section class="card" aria-labelledby="h-env">
     <h2 id="h-env">① 이 화면 환경</h2>
@@ -76,6 +76,9 @@
     </div>
     <p class="muted" id="status" role="status">연결 안 됨</p>
     <table>
+      <tr><td>지금 상태</td><td id="phase">-</td></tr>
+      <tr><td>받은 원시 바이트 / notify 수</td><td id="r-raw">0 B / 0회</td></tr>
+      <tr><td>SCAN 명령</td><td id="r-scancmd">-</td></tr>
       <tr><td>HELLO</td><td id="r-hello">-</td></tr>
       <tr><td>BEGIN</td><td id="r-begin">-</td></tr>
       <tr><td>END (보드가 센 수)</td><td id="r-end">-</td></tr>
@@ -122,7 +125,7 @@
 // 오프라인 캐시 등록 (같은 폴더의 sw.js, 상대 경로). 서버로 보내는 것은 없다.
 // 결과는 window.SWINFO 와 "swinfo" 이벤트로 아래 진단 칸에 전달한다.
 (function () {
-  var APP_VERSION = "0.2.1"; // sw.js 의 VERSION 과 같게 유지
+  var APP_VERSION = "0.2.2";
   window.APP_VERSION = APP_VERSION;
   window.SWINFO = { supported: ("serviceWorker" in navigator), file: location.protocol === "file:", reg: "시도 전", err: "", cached: "?" };
   var v = document.getElementById("app-ver"), st = document.getElementById("offline-state");
@@ -132,7 +135,7 @@
   if (!window.SWINFO.supported || window.SWINFO.file) {
     window.SWINFO.reg = "등록 안 함";
     window.SWINFO.err = window.SWINFO.file ? "file:// 에서는 서비스 워커 불가" : "이 브라우저에는 navigator.serviceWorker 가 없음";
-    set("오프라인 준비 안 됨 (서비스 워커 사용 불가)", "bad"); fire(); return;
+    set(window.SWINFO.file ? "file:// 로 열림 (https 주소로 여세요)" : "오프라인 저장 미지원 브라우저 (정상)", window.SWINFO.file ? "warn" : "ok"); fire(); return;
   }
   navigator.serviceWorker.register("./sw.js").then(function (r) {
     window.SWINFO.reg = "등록 성공 (scope " + r.scope + ")"; fire();
@@ -141,12 +144,12 @@
     window.SWINFO.reg += ", 활성화됨"; return caches.keys();
   }).then(function (keys) {
     window.SWINFO.cached = keys.join(", ") || "(없음)";
-    var ok = keys.indexOf("exam-inspector-" + APP_VERSION) >= 0;
+    var ok = keys.some(function (k) { return k.indexOf("exam-inspector-") === 0; });
     set(ok ? "오프라인 준비됨" : "오프라인 준비 중 (새로고침 필요)", ok ? "ok" : "warn"); fire();
   }).catch(function (err) {
     window.SWINFO.reg = "등록 실패";
     window.SWINFO.err = (err && err.name ? err.name + ": " : "") + (err && err.message ? err.message : String(err));
-    set("오프라인 준비 안 됨 (등록 실패, 아래 ⑥ 진단 확인)", "bad"); fire();
+    set("오프라인 저장 미지원 브라우저 (정상) – 등록 실패는 ⑥ 진단 참고", "ok"); fire();
   });
 })();
 </script>
@@ -187,6 +190,7 @@
   // ---- BLE ----
   var device = null, rxChar = null, buf = "", lines = [];
   var cnt = { w: 0, b: 0, w24: 0, w5: 0 }, endW = null, endB = null, gotEnd = false;
+  var rawBytes = 0, rawNotify = 0, helloAt = null, scanStartAt = null, scanSentAt = null, ackAt = null, hiInfo = "-", progInfo = "";
   var connTime = null, connCount = 0, discs = [], scans = [], curScan = null, lastLine = "(없음)", lastLineAt = null, totalLines = 0;
   function hms(d) { d = d || new Date(); return ("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2)+":"+("0"+d.getSeconds()).slice(-2); }
   var dec = new TextDecoder();
@@ -217,7 +221,11 @@
     else if (curScan && f[0] === "W") curScan.w++;
     else if (curScan && f[0] === "B") curScan.b++;
     else if (curScan && f[0] === "END") { curScan.ew = parseInt(f[1], 10); curScan.eb = parseInt(f[2], 10); curScan.res = (curScan.ew === curScan.w && curScan.eb === curScan.b) ? "일치" : "불일치"; curScan = null; }
-    if (f[0] === "HELLO") { $("r-hello").textContent = f.slice(1).join(" / "); }
+    if (f[0] === "BEGIN") scanStartAt = new Date();
+    if (f[0] === "END") scanStartAt = null;
+    if (f[0] === "PROG") progInfo = f[1] + " " + f[2] + "ms";
+    if (f[0] === "ACK") { ackAt = new Date(); $("r-scancmd").textContent = "보냄 " + (scanSentAt ? hms(scanSentAt) : "-") + " → ACK 받음 " + hms(ackAt) + " (" + l + ")"; }
+    if (f[0] === "HELLO") { if (!helloAt) helloAt = new Date(); $("r-hello").textContent = f.slice(1).join(" / ") + " (" + hms(helloAt) + ")"; }
     else if (f[0] === "BEGIN") { resetScan(); $("r-begin").textContent = "업타임 " + f[1] + "초"; }
     else if (f[0] === "W") {
       cnt.w++;
@@ -234,6 +242,7 @@
     }
   }
   function onNotify(ev) {
+    rawBytes += ev.target.value.byteLength; rawNotify++;
     buf += dec.decode(ev.target.value);
     var i;
     while ((i = buf.indexOf("\n")) >= 0) {
@@ -266,7 +275,14 @@
       .then(function (c) {
         rxChar = c[1]; buf = ""; lines = []; $("log").textContent = "(없음)"; resetScan();
         c[0].addEventListener("characteristicvaluechanged", onNotify);
+        rawBytes = 0; rawNotify = 0; helloAt = null; scanStartAt = null; ackAt = null; progInfo = ""; scanSentAt = null;
+        $("r-hello").textContent = "-"; $("r-scancmd").textContent = "-";
         return c[0].startNotifications();
+      })
+      .then(function () {
+        var data = new TextEncoder().encode("HI");
+        var p = rxChar.writeValueWithResponse ? rxChar.writeValueWithResponse(data) : rxChar.writeValue(data);
+        return Promise.resolve(p).then(function () { hiInfo = hms() + " HI 전송 성공"; }, function (e) { hiInfo = hms() + " HI 전송 실패: " + (e && e.message ? e.message : e); });
       })
       .then(function () {
         connTime = new Date(); connCount++;
@@ -278,8 +294,10 @@
   $("btn-scan").onclick = function () {
     if (!rxChar) return;
     var data = new TextEncoder().encode("SCAN");
-    var p = rxChar.writeValueWithoutResponse ? rxChar.writeValueWithoutResponse(data) : rxChar.writeValue(data);
-    Promise.resolve(p).catch(function (e) { setStatus("SCAN 전송 실패: " + e.message); });
+    scanSentAt = new Date(); ackAt = null;
+    $("r-scancmd").textContent = "보냄 " + hms(scanSentAt) + " → ACK 기다리는 중";
+    var p = rxChar.writeValueWithResponse ? rxChar.writeValueWithResponse(data) : rxChar.writeValue(data);
+    Promise.resolve(p).then(function () { logLine("[폰] SCAN 전송 성공 " + hms()); }, function (e) { $("r-scancmd").textContent = "보냄 " + hms(scanSentAt) + " → 전송 실패: " + e.message; logLine("[폰] SCAN 전송 실패 " + e.message); });
   };
   $("btn-disc").onclick = function () { if (device && device.gatt.connected) device.gatt.disconnect(); };
   // ---- 진단 ----
@@ -290,7 +308,22 @@
     rq.onerror = function () { idbState = "실패: " + (rq.error && rq.error.name); renderDiag(); };
     rq.onblocked = function () { idbState = "막힘"; renderDiag(); };
   } catch (e) { idbState = "사용 불가: " + e.name; }
+  function secs(d) { return Math.round((Date.now() - d.getTime()) / 1000); }
+  function renderPhase() {
+    var connected = !!(device && device.gatt && device.gatt.connected);
+    var t = "연결 안 됨";
+    if (connected) {
+      if (scanStartAt) t = "스캔 진행 중 (" + secs(scanStartAt) + "초 경과" + (progInfo ? ", 마지막 단계 " + progInfo : "") + ")";
+      else if (!helloAt) t = "HELLO 기다리는 중 (연결 후 " + (connTime ? secs(connTime) : 0) + "초)";
+      else if (scans.length && !curScan) t = "스캔 완료 (대기 중, 보드가 15초마다 자동 스캔)";
+      else t = "HELLO 받음, 스캔 시작 기다리는 중 (" + secs(helloAt) + "초)";
+    }
+    $("phase").textContent = t;
+    $("r-raw").textContent = rawBytes + " B / " + rawNotify + "회";
+  }
+  setInterval(renderPhase, 1000);
   function renderDiag() {
+    renderPhase();
     var S = window.SWINFO || {};
     var L = [];
     L.push("앱 v" + window.APP_VERSION + "   " + new Date().toLocaleString("ko-KR"));
@@ -308,6 +341,7 @@
     L.push("-- 연결 --");
     L.push("연결 성공 " + connCount + "회, 마지막 연결 " + (connTime ? hms(connTime) : "-") + ", 지금 " + ((device && device.gatt && device.gatt.connected) ? "연결됨" : "끊김/미연결"));
     L.push("끊김(gattserverdisconnected) " + discs.filter(function (x) { return x.indexOf("실패") < 0; }).length + "회: " + (discs.join(" | ") || "없음"));
+    L.push("원시 notify: " + rawBytes + " B / " + rawNotify + "회, " + hiInfo + ", 상태: " + $("phase").textContent);
     L.push("받은 줄 합계 " + totalLines + ", 마지막 줄 " + (lastLineAt ? hms(lastLineAt) : "-") + ": " + lastLine);
     L.push("-- 스캔별 (BEGIN~END) --");
     if (!scans.length) L.push("(스캔 없음)");
