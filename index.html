@@ -110,28 +110,43 @@
     <h2 id="h-log">⑤ 받은 줄 (원문)</h2>
     <pre id="log" aria-live="off">(없음)</pre>
   </section>
+  <section class="card" aria-labelledby="h-diag">
+    <h2 id="h-diag">⑥ 진단 (이 칸을 스크린샷으로 보내 주세요)</h2>
+    <pre id="diag" style="max-height:none">(준비 중)</pre>
+    <div class="row" style="margin-top:8px"><button id="btn-diag" class="sub">진단 새로고침</button></div>
+  </section>
 </main>
 
 <script>
 "use strict";
 // 오프라인 캐시 등록 (같은 폴더의 sw.js, 상대 경로). 서버로 보내는 것은 없다.
+// 결과는 window.SWINFO 와 "swinfo" 이벤트로 아래 진단 칸에 전달한다.
 (function () {
-  var APP_VERSION = "0.2.0"; // sw.js 의 VERSION 과 같게 유지
+  var APP_VERSION = "0.2.1"; // sw.js 의 VERSION 과 같게 유지
+  window.APP_VERSION = APP_VERSION;
+  window.SWINFO = { supported: ("serviceWorker" in navigator), file: location.protocol === "file:", reg: "시도 전", err: "", cached: "?" };
   var v = document.getElementById("app-ver"), st = document.getElementById("offline-state");
   v.textContent = "v" + APP_VERSION;
   function set(t, c) { st.textContent = t; st.className = "pill " + c; }
-  if (!("serviceWorker" in navigator) || location.protocol === "file:") {
-    set("오프라인 준비 안 됨 (https 주소로 열어야 함)", "bad"); return;
+  function fire() { try { window.dispatchEvent(new Event("swinfo")); } catch (e) {} }
+  if (!window.SWINFO.supported || window.SWINFO.file) {
+    window.SWINFO.reg = "등록 안 함";
+    window.SWINFO.err = window.SWINFO.file ? "file:// 에서는 서비스 워커 불가" : "이 브라우저에는 navigator.serviceWorker 가 없음";
+    set("오프라인 준비 안 됨 (서비스 워커 사용 불가)", "bad"); fire(); return;
   }
-  navigator.serviceWorker.register("./sw.js").then(function () {
+  navigator.serviceWorker.register("./sw.js").then(function (r) {
+    window.SWINFO.reg = "등록 성공 (scope " + r.scope + ")"; fire();
     return navigator.serviceWorker.ready;
   }).then(function () {
-    return caches.keys();
+    window.SWINFO.reg += ", 활성화됨"; return caches.keys();
   }).then(function (keys) {
+    window.SWINFO.cached = keys.join(", ") || "(없음)";
     var ok = keys.indexOf("exam-inspector-" + APP_VERSION) >= 0;
-    set(ok ? "오프라인 준비됨" : "오프라인 준비 중 (새로고침 필요)", ok ? "ok" : "warn");
+    set(ok ? "오프라인 준비됨" : "오프라인 준비 중 (새로고침 필요)", ok ? "ok" : "warn"); fire();
   }).catch(function (err) {
-    set("오프라인 준비 실패: " + (err && err.name || "오류"), "bad");
+    window.SWINFO.reg = "등록 실패";
+    window.SWINFO.err = (err && err.name ? err.name + ": " : "") + (err && err.message ? err.message : String(err));
+    set("오프라인 준비 안 됨 (등록 실패, 아래 ⑥ 진단 확인)", "bad"); fire();
   });
 })();
 </script>
@@ -172,6 +187,8 @@
   // ---- BLE ----
   var device = null, rxChar = null, buf = "", lines = [];
   var cnt = { w: 0, b: 0, w24: 0, w5: 0 }, endW = null, endB = null, gotEnd = false;
+  var connTime = null, connCount = 0, discs = [], scans = [], curScan = null, lastLine = "(없음)", lastLineAt = null, totalLines = 0;
+  function hms(d) { d = d || new Date(); return ("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2)+":"+("0"+d.getSeconds()).slice(-2); }
   var dec = new TextDecoder();
 
   function setStatus(t) { $("status").textContent = t; }
@@ -189,12 +206,17 @@
     else v.textContent = "5GHz가 0개입니다. 주변에 5GHz 공유기가 있는데도 0이면 문제입니다.";
   }
   function logLine(l) {
+    totalLines++; lastLine = l.length > 90 ? l.slice(0, 90) + "…" : l; lastLineAt = new Date();
     lines.push(l); if (lines.length > 200) lines.shift();
     $("log").textContent = lines.join("\n");
   }
   function handle(l) {
     logLine(l);
     var f = l.split("|");
+    if (f[0] === "BEGIN") { if (curScan) curScan.res = "END 없이 새 BEGIN"; curScan = { at: hms(), w: 0, b: 0, ew: null, eb: null, res: "진행 중" }; scans.push(curScan); }
+    else if (curScan && f[0] === "W") curScan.w++;
+    else if (curScan && f[0] === "B") curScan.b++;
+    else if (curScan && f[0] === "END") { curScan.ew = parseInt(f[1], 10); curScan.eb = parseInt(f[2], 10); curScan.res = (curScan.ew === curScan.w && curScan.eb === curScan.b) ? "일치" : "불일치"; curScan = null; }
     if (f[0] === "HELLO") { $("r-hello").textContent = f.slice(1).join(" / "); }
     else if (f[0] === "BEGIN") { resetScan(); $("r-begin").textContent = "업타임 " + f[1] + "초"; }
     else if (f[0] === "W") {
@@ -220,6 +242,10 @@
     }
   }
   function onDisconnected() {
+    var openScan = curScan ? (" (스캔 도중, 받은 W" + curScan.w + "/B" + curScan.b + ")") : "";
+    if (curScan) { curScan.res = "도중 끊김"; curScan = null; }
+    discs.push(hms() + openScan);
+    renderDiag();
     setStatus("연결이 끊어졌습니다. [보드 연결]을 다시 누르세요.");
     $("btn-scan").disabled = true; $("btn-disc").disabled = true; $("btn-conn").disabled = false;
     if (!gotEnd && cnt.w + cnt.b > 0) pill($("r-full"), "bad", "아니오 – 도중에 끊김");
@@ -243,10 +269,11 @@
         return c[0].startNotifications();
       })
       .then(function () {
+        connTime = new Date(); connCount++;
         setStatus("연결됨: " + device.name + " (연결 직후 보드가 자동으로 1회 스캔합니다)");
         $("btn-scan").disabled = false; $("btn-disc").disabled = false; $("btn-conn").disabled = true;
       })
-      .catch(function (e) { setStatus("실패: " + (e && e.name ? e.name + " – " : "") + (e && e.message ? e.message : e)); });
+      .catch(function (e) { discs.push(hms() + " 연결 시도 실패: " + (e && e.name ? e.name : "") + " " + (e && e.message ? e.message : e)); renderDiag(); setStatus("실패: " + (e && e.name ? e.name + " – " : "") + (e && e.message ? e.message : e)); });
   };
   $("btn-scan").onclick = function () {
     if (!rxChar) return;
@@ -255,6 +282,44 @@
     Promise.resolve(p).catch(function (e) { setStatus("SCAN 전송 실패: " + e.message); });
   };
   $("btn-disc").onclick = function () { if (device && device.gatt.connected) device.gatt.disconnect(); };
+  // ---- 진단 ----
+  var idbState = "확인 중";
+  try {
+    var rq = indexedDB.open("diag-test");
+    rq.onsuccess = function () { idbState = "사용 가능"; try { rq.result.close(); indexedDB.deleteDatabase("diag-test"); } catch (e) {} renderDiag(); };
+    rq.onerror = function () { idbState = "실패: " + (rq.error && rq.error.name); renderDiag(); };
+    rq.onblocked = function () { idbState = "막힘"; renderDiag(); };
+  } catch (e) { idbState = "사용 불가: " + e.name; }
+  function renderDiag() {
+    var S = window.SWINFO || {};
+    var L = [];
+    L.push("앱 v" + window.APP_VERSION + "   " + new Date().toLocaleString("ko-KR"));
+    L.push("주소: " + location.href.slice(0, 60));
+    L.push("isSecureContext: " + window.isSecureContext);
+    L.push("serviceWorker in navigator: " + S.supported);
+    L.push("SW 등록: " + (S.reg || "?"));
+    if (S.err) L.push("SW 오류: " + S.err);
+    L.push("SW controller: " + (("serviceWorker" in navigator) ? !!navigator.serviceWorker.controller : "n/a"));
+    L.push("캐시: " + (S.cached || "?"));
+    L.push("navigator.bluetooth: " + !!navigator.bluetooth);
+    L.push("localStorage: " + (lsOk ? "사용 가능" : "사용 불가"));
+    L.push("IndexedDB: " + idbState);
+    L.push("UA: " + navigator.userAgent);
+    L.push("-- 연결 --");
+    L.push("연결 성공 " + connCount + "회, 마지막 연결 " + (connTime ? hms(connTime) : "-") + ", 지금 " + ((device && device.gatt && device.gatt.connected) ? "연결됨" : "끊김/미연결"));
+    L.push("끊김(gattserverdisconnected) " + discs.filter(function (x) { return x.indexOf("실패") < 0; }).length + "회: " + (discs.join(" | ") || "없음"));
+    L.push("받은 줄 합계 " + totalLines + ", 마지막 줄 " + (lastLineAt ? hms(lastLineAt) : "-") + ": " + lastLine);
+    L.push("-- 스캔별 (BEGIN~END) --");
+    if (!scans.length) L.push("(스캔 없음)");
+    scans.forEach(function (c, i) {
+      L.push("#" + (i + 1) + " " + c.at + " 받음 W" + c.w + "/B" + c.b + (c.ew === null ? "" : " END W" + c.ew + "/B" + c.eb) + " → " + c.res);
+    });
+    $("diag").textContent = L.join("\n");
+  }
+  window.addEventListener("swinfo", renderDiag);
+  $("btn-diag").onclick = renderDiag;
+  setInterval(renderDiag, 2000);
+  renderDiag();
 })();
 </script>
 </body>
