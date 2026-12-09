@@ -1,7 +1,7 @@
 /* 오프라인 캐시용 서비스 워커. 외부 요청·서버 전송 없음.
    앱 버전을 올릴 때는 index.html 의 APP_VERSION 과 아래 VERSION 을 같은 값으로 바꾼다. */
 "use strict";
-var VERSION = "0.2.1";
+var VERSION = "0.3.0";
 var CACHE = "exam-inspector-" + VERSION;
 var FILES = ["./", "./index.html", "./manifest.webmanifest"];
 
