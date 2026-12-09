@@ -4,141 +4,1864 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
+<script>
+  // 저장된 테마(라이트/다크)를 첫 그림 전에 적용한다. 값은 이 기기 localStorage에만 있다.
+  try { var th = localStorage.getItem("insp.theme"); if (th === "light" || th === "dark") document.querySelector('meta[name="color-scheme"]').content = th; } catch (e) {}
+</script>
 <title>시험장 신호 점검 (C5)</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#1d4ed8">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='96' fill='%231d4ed8'/%3E%3Cg fill='none' stroke='%23fff' stroke-width='36' stroke-linecap='round'%3E%3Cpath d='M96 208a230 230 0 0 1 320 0'/%3E%3Cpath d='M148 268a156 156 0 0 1 216 0'/%3E%3Cpath d='M200 328a82 82 0 0 1 112 0'/%3E%3C/g%3E%3Ccircle cx='256' cy='384' r='24' fill='%23fff'/%3E%3C/svg%3E">
-<!-- 점검 웹앱 v0.3. 외부 스크립트·fetch·서버 전송 코드 없음. 데이터는 이 기기 안(localStorage·IndexedDB)에만 저장하고,
+<!-- 점검 웹앱 v0.4. 화면 구조·문구·색은 docs/시안_아이폰_C5_점검.html(11화면)을 따른다.
+     외부 스크립트·fetch·서버 전송 코드 없음. 데이터는 이 기기 안(localStorage·IndexedDB)에만 저장하고,
      내보내기는 사용자가 직접 누를 때만(공유 시트·복사·파일 저장) 일어난다. -->
 <style>
-  :root {
-    --page-bg:#e7ecf3; --card-bg:#fff; --card-subtle:#f8fafc; --border:#cbd5e1; --text:#0f172a; --text2:#334155;
-    --brand:#1d4ed8; --brand-soft:#dbeafe;
-    --ok-bg:#ecfdf5; --ok-ink:#065f46; --ok-solid:#047857; --warn-bg:#fffbeb; --warn-ink:#92400e; --warn-solid:#b45309;
-    --bad-bg:#fef2f2; --bad-ink:#991b1b; --bad-solid:#b91c1c; --b5-bg:#ede9fe; --b5-ink:#5b21b6; --b24-bg:#e0f2fe; --b24-ink:#075985;
-    --ble-bg:#e0e7ff; --ble-ink:#3730a3; --track:#cbd5e1;
-  }
-  @media (prefers-color-scheme: dark) {
+    /* =========================================================
+       1. Color Tokens & Dark Mode (light-dark + prefers-color-scheme fallback)
+       ========================================================= */
     :root {
-      --page-bg:#070b14; --card-bg:#131c2e; --card-subtle:#1a263d; --border:#334155; --text:#f8fafc; --text2:#e2e8f0;
-      --brand:#60a5fa; --brand-soft:#1e3a5f;
-      --ok-bg:#062c22; --ok-ink:#a7f3d0; --ok-solid:#10b981; --warn-bg:#332006; --warn-ink:#fde68a; --warn-solid:#f59e0b;
-      --bad-bg:#3b1015; --bad-ink:#fecaca; --bad-solid:#ef4444; --b5-bg:#2e1d52; --b5-ink:#ede9fe; --b24-bg:#0c3147; --b24-ink:#e0f2fe;
-      --ble-bg:#1e2359; --ble-ink:#e0e7ff; --track:#334155;
+      color-scheme: light dark;
+
+      /* Light palette */
+      --page-bg-light: #e7ecf3;
+      --surface-bg-light: #f1f5f9;
+      --card-bg-light: #ffffff;
+      --card-subtle-light: #f8fafc;
+      --border-light: #cbd5e1;
+      --border-strong-light: #94a3b8;
+      --text-light: #0f172a;
+      --text-secondary-light: #334155;
+      --text-muted-light: #475569;
+
+      --brand-light: #1d4ed8;
+      --brand-hover-light: #1e40af;
+      --brand-soft-light: #dbeafe;
+      --brand-ink-light: #1e3a8a;
+
+      --ok-bg-light: #ecfdf5;
+      --ok-border-light: #10b981;
+      --ok-ink-light: #065f46;
+      --ok-solid-light: #047857;
+
+      --watch-bg-light: #eff6ff;
+      --watch-border-light: #2563eb;
+      --watch-ink-light: #1e40af;
+      --watch-solid-light: #1d4ed8;
+
+      --warn-bg-light: #fffbeb;
+      --warn-border-light: #d97706;
+      --warn-ink-light: #92400e;
+      --warn-solid-light: #b45309;
+
+      --danger-bg-light: #fef2f2;
+      --danger-border-light: #dc2626;
+      --danger-ink-light: #991b1b;
+      --danger-solid-light: #b91c1c;
+
+      --band5-bg-light: #ede9fe;
+      --band5-border-light: #7c3aed;
+      --band5-ink-light: #5b21b6;
+
+      --band24-bg-light: #e0f2fe;
+      --band24-border-light: #0284c7;
+      --band24-ink-light: #075985;
+
+      --ble-bg-light: #e0e7ff;
+      --ble-border-light: #4f46e5;
+      --ble-ink-light: #3730a3;
+
+      --meter-track-light: #cbd5e1;
+      --bezel-light: #0f172a;
+      --shadow-light: rgba(15, 23, 42, 0.14);
+      --focus-light: #1d4ed8;
+
+      /* Dark palette (low-glare exam room optimized, WCAG AA+) */
+      --page-bg-dark: #070b14;
+      --surface-bg-dark: #0b1120;
+      --card-bg-dark: #131c2e;
+      --card-subtle-dark: #1a263d;
+      --border-dark: #334155;
+      --border-strong-dark: #475569;
+      --text-dark: #f8fafc;
+      --text-secondary-dark: #e2e8f0;
+      --text-muted-dark: #cbd5e1;
+
+      --brand-dark: #60a5fa;
+      --brand-hover-dark: #93c5fd;
+      --brand-soft-dark: #1e3a5f;
+      --brand-ink-dark: #dbeafe;
+
+      --ok-bg-dark: #062c22;
+      --ok-border-dark: #34d399;
+      --ok-ink-dark: #a7f3d0;
+      --ok-solid-dark: #10b981;
+
+      --watch-bg-dark: #0f2547;
+      --watch-border-dark: #60a5fa;
+      --watch-ink-dark: #bfdbfe;
+      --watch-solid-dark: #3b82f6;
+
+      --warn-bg-dark: #332006;
+      --warn-border-dark: #fbbf24;
+      --warn-ink-dark: #fde68a;
+      --warn-solid-dark: #f59e0b;
+
+      --danger-bg-dark: #3b1015;
+      --danger-border-dark: #f87171;
+      --danger-ink-dark: #fecaca;
+      --danger-solid-dark: #ef4444;
+
+      --band5-bg-dark: #2e1d52;
+      --band5-border-dark: #a78bfa;
+      --band5-ink-dark: #ede9fe;
+
+      --band24-bg-dark: #0c3147;
+      --band24-border-dark: #38bdf8;
+      --band24-ink-dark: #e0f2fe;
+
+      --ble-bg-dark: #1e2359;
+      --ble-border-dark: #818cf8;
+      --ble-ink-dark: #e0e7ff;
+
+      --meter-track-dark: #334155;
+      --bezel-dark: #334155;
+      --shadow-dark: rgba(0, 0, 0, 0.55);
+      --focus-dark: #93c5fd;
+
+      /* Semantic defaults (fallback for browsers without light-dark()) */
+      --page-bg: var(--page-bg-light);
+      --surface-bg: var(--surface-bg-light);
+      --card-bg: var(--card-bg-light);
+      --card-subtle: var(--card-subtle-light);
+      --border: var(--border-light);
+      --border-strong: var(--border-strong-light);
+      --text: var(--text-light);
+      --text-secondary: var(--text-secondary-light);
+      --text-muted: var(--text-muted-light);
+      --brand: var(--brand-light);
+      --brand-hover: var(--brand-hover-light);
+      --brand-soft: var(--brand-soft-light);
+      --brand-ink: var(--brand-ink-light);
+      --ok-bg: var(--ok-bg-light);
+      --ok-border: var(--ok-border-light);
+      --ok-ink: var(--ok-ink-light);
+      --ok-solid: var(--ok-solid-light);
+      --watch-bg: var(--watch-bg-light);
+      --watch-border: var(--watch-border-light);
+      --watch-ink: var(--watch-ink-light);
+      --watch-solid: var(--watch-solid-light);
+      --warn-bg: var(--warn-bg-light);
+      --warn-border: var(--warn-border-light);
+      --warn-ink: var(--warn-ink-light);
+      --warn-solid: var(--warn-solid-light);
+      --danger-bg: var(--danger-bg-light);
+      --danger-border: var(--danger-border-light);
+      --danger-ink: var(--danger-ink-light);
+      --danger-solid: var(--danger-solid-light);
+      --band5-bg: var(--band5-bg-light);
+      --band5-border: var(--band5-border-light);
+      --band5-ink: var(--band5-ink-light);
+      --band24-bg: var(--band24-bg-light);
+      --band24-border: var(--band24-border-light);
+      --band24-ink: var(--band24-ink-light);
+      --ble-bg: var(--ble-bg-light);
+      --ble-border: var(--ble-border-light);
+      --ble-ink: var(--ble-ink-light);
+      --meter-track: var(--meter-track-light);
+      --bezel: var(--bezel-light);
+      --shadow: var(--shadow-light);
+      --focus: var(--focus-light);
+
+      --btn-primary-text: #ffffff;
+      --btn-danger-text: #ffffff;
+      --btn-ok-text: #ffffff;
+
+      accent-color: var(--brand);
     }
-  }
-  * { box-sizing:border-box; }
-  html { -webkit-text-size-adjust:100%; }
-  body { margin:0; padding:12px 16px calc(84px + env(safe-area-inset-bottom)); background:var(--page-bg); color:var(--text);
-    font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif; font-size:16px; line-height:1.5; }
-  main { max-width:560px; margin:0 auto; }
-  header { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:4px 0 8px; }
-  h1 { font-size:20px; margin:0; }
-  h2 { font-size:16px; margin:0 0 8px; }
-  h3 { font-size:15px; margin:12px 0 6px; }
-  .card { background:var(--card-bg); border:1px solid var(--border); border-radius:12px; padding:14px; margin-bottom:12px; }
-  .card.sel { border-color:var(--brand); box-shadow:0 0 0 2px var(--brand-soft); }
-  button { font:inherit; min-height:44px; padding:0 14px; border-radius:10px; border:1px solid var(--brand);
-    background:var(--brand); color:#fff; font-weight:600; }
-  button.sub { background:transparent; color:var(--brand); }
-  button.danger { background:transparent; color:var(--bad-solid); border-color:var(--bad-solid); }
-  button.sm { min-height:36px; padding:0 10px; font-size:14px; }
-  button.on { background:var(--brand-soft); color:var(--brand); border-color:var(--brand); }
-  button:disabled { opacity:.45; }
-  input, select, textarea { font:inherit; width:100%; min-height:44px; padding:8px 10px; border-radius:10px; border:1px solid var(--border);
-    background:var(--card-bg); color:var(--text); }
-  textarea { min-height:80px; }
-  label { display:block; font-weight:600; margin:10px 0 4px; }
-  .chk { display:flex; align-items:center; gap:10px; font-weight:600; margin:10px 0 4px; }
-  .chk input { width:24px; min-height:24px; height:24px; flex:none; }
-  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
-  .row.sp { justify-content:space-between; }
-  .pill { display:inline-block; padding:2px 10px; border-radius:999px; font-weight:700; font-size:13px; white-space:nowrap; }
-  .ok { background:var(--ok-bg); color:var(--ok-ink); }
-  .warn { background:var(--warn-bg); color:var(--warn-ink); }
-  .bad { background:var(--bad-bg); color:var(--bad-ink); }
-  .b5 { background:var(--b5-bg); color:var(--b5-ink); }
-  .b24 { background:var(--b24-bg); color:var(--b24-ink); }
-  .ble { background:var(--ble-bg); color:var(--ble-ink); }
-  .muted { color:var(--text2); font-size:14px; }
-  .note { background:var(--warn-bg); color:var(--warn-ink); border-radius:10px; padding:10px 12px; font-size:14px; margin:8px 0; }
-  .note.ok { background:var(--ok-bg); color:var(--ok-ink); }
-  .note.bad { background:var(--bad-bg); color:var(--bad-ink); }
-  .counts { display:flex; gap:8px; }
-  .counts > div { flex:1; border-radius:10px; padding:8px; text-align:center; font-size:14px; }
-  .counts b { display:block; font-size:26px; line-height:1.1; }
-  .light { border-radius:14px; padding:14px; text-align:center; font-weight:800; font-size:26px; margin-bottom:8px; }
-  .light small { display:block; font-weight:500; font-size:13px; margin-top:2px; }
-  .bar { height:14px; background:var(--track); border-radius:7px; overflow:hidden; }
-  .bar > i { display:block; height:100%; background:var(--brand); }
-  table { width:100%; border-collapse:collapse; font-size:14px; }
-  td, th { padding:5px 4px; border-bottom:1px solid var(--border); vertical-align:top; text-align:left; }
-  td:first-child { color:var(--text2); width:38%; }
-  pre { margin:0; max-height:260px; overflow:auto; white-space:pre-wrap; word-break:break-all;
-    font:12px/1.4 ui-monospace,Menlo,monospace; background:var(--page-bg); border-radius:8px; padding:8px; }
-  .item { border:1px solid var(--border); border-left-width:6px; border-radius:10px; padding:10px; margin-bottom:8px; background:var(--card-subtle); }
-  .item.high { border-left-color:var(--bad-solid); } .item.caution { border-left-color:var(--warn-solid); }
-  .item.watch { border-left-color:var(--b24-ink); } .item.gone { opacity:.65; }
-  .item .top { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
-  .item .nm { font-weight:700; word-break:break-all; flex:1 1 120px; }
-  .mono { font-family:ui-monospace,Menlo,monospace; font-size:13px; }
-  .tabs { position:fixed; left:0; right:0; bottom:0; display:flex; background:var(--card-bg); border-top:1px solid var(--border);
-    padding-bottom:env(safe-area-inset-bottom); z-index:10; }
-  .tabs button { flex:1; min-height:56px; border:0; border-radius:0; background:transparent; color:var(--text2); font-size:13px; position:relative; }
-  .tabs button[aria-selected="true"] { color:var(--brand); box-shadow:inset 0 3px 0 var(--brand); }
-  .tabs button b { display:block; font-size:20px; line-height:1.2; }
-  .tabs .badge { position:absolute; top:4px; left:calc(50% + 8px); background:var(--bad-solid); color:#fff; border-radius:999px; font-size:12px; min-width:20px; padding:0 5px; line-height:20px; }
-  #toast { position:fixed; left:16px; right:16px; bottom:calc(76px + env(safe-area-inset-bottom)); max-width:528px; margin:0 auto; background:var(--text); color:var(--page-bg);
-    padding:10px 14px; border-radius:10px; font-size:14px; z-index:20; display:none; }
-  .view[hidden] { display:none; }
-  details > summary { min-height:44px; display:flex; align-items:center; font-weight:700; cursor:pointer; }
-  :focus-visible { outline:3px solid var(--brand); outline-offset:2px; }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --page-bg: var(--page-bg-dark);
+        --surface-bg: var(--surface-bg-dark);
+        --card-bg: var(--card-bg-dark);
+        --card-subtle: var(--card-subtle-dark);
+        --border: var(--border-dark);
+        --border-strong: var(--border-strong-dark);
+        --text: var(--text-dark);
+        --text-secondary: var(--text-secondary-dark);
+        --text-muted: var(--text-muted-dark);
+        --brand: var(--brand-dark);
+        --brand-hover: var(--brand-hover-dark);
+        --brand-soft: var(--brand-soft-dark);
+        --brand-ink: var(--brand-ink-dark);
+        --ok-bg: var(--ok-bg-dark);
+        --ok-border: var(--ok-border-dark);
+        --ok-ink: var(--ok-ink-dark);
+        --ok-solid: var(--ok-solid-dark);
+        --watch-bg: var(--watch-bg-dark);
+        --watch-border: var(--watch-border-dark);
+        --watch-ink: var(--watch-ink-dark);
+        --watch-solid: var(--watch-solid-dark);
+        --warn-bg: var(--warn-bg-dark);
+        --warn-border: var(--warn-border-dark);
+        --warn-ink: var(--warn-ink-dark);
+        --warn-solid: var(--warn-solid-dark);
+        --danger-bg: var(--danger-bg-dark);
+        --danger-border: var(--danger-border-dark);
+        --danger-ink: var(--danger-ink-dark);
+        --danger-solid: var(--danger-solid-dark);
+        --band5-bg: var(--band5-bg-dark);
+        --band5-border: var(--band5-border-dark);
+        --band5-ink: var(--band5-ink-dark);
+        --band24-bg: var(--band24-bg-dark);
+        --band24-border: var(--band24-border-dark);
+        --band24-ink: var(--band24-ink-dark);
+        --ble-bg: var(--ble-bg-dark);
+        --ble-border: var(--ble-border-dark);
+        --ble-ink: var(--ble-ink-dark);
+        --meter-track: var(--meter-track-dark);
+        --bezel: var(--bezel-dark);
+        --shadow: var(--shadow-dark);
+        --focus: var(--focus-dark);
+        --btn-primary-text: #081226;
+        --btn-danger-text: #250407;
+        --btn-ok-text: #022017;
+      }
+    }
+
+    @supports (color: light-dark(white, black)) {
+      :root {
+        --page-bg: light-dark(var(--page-bg-light), var(--page-bg-dark));
+        --surface-bg: light-dark(var(--surface-bg-light), var(--surface-bg-dark));
+        --card-bg: light-dark(var(--card-bg-light), var(--card-bg-dark));
+        --card-subtle: light-dark(var(--card-subtle-light), var(--card-subtle-dark));
+        --border: light-dark(var(--border-light), var(--border-dark));
+        --border-strong: light-dark(var(--border-strong-light), var(--border-strong-dark));
+        --text: light-dark(var(--text-light), var(--text-dark));
+        --text-secondary: light-dark(var(--text-secondary-light), var(--text-secondary-dark));
+        --text-muted: light-dark(var(--text-muted-light), var(--text-muted-dark));
+        --brand: light-dark(var(--brand-light), var(--brand-dark));
+        --brand-hover: light-dark(var(--brand-hover-light), var(--brand-hover-dark));
+        --brand-soft: light-dark(var(--brand-soft-light), var(--brand-soft-dark));
+        --brand-ink: light-dark(var(--brand-ink-light), var(--brand-ink-dark));
+        --ok-bg: light-dark(var(--ok-bg-light), var(--ok-bg-dark));
+        --ok-border: light-dark(var(--ok-border-light), var(--ok-border-dark));
+        --ok-ink: light-dark(var(--ok-ink-light), var(--ok-ink-dark));
+        --ok-solid: light-dark(var(--ok-solid-light), var(--ok-solid-dark));
+        --watch-bg: light-dark(var(--watch-bg-light), var(--watch-bg-dark));
+        --watch-border: light-dark(var(--watch-border-light), var(--watch-border-dark));
+        --watch-ink: light-dark(var(--watch-ink-light), var(--watch-ink-dark));
+        --watch-solid: light-dark(var(--watch-solid-light), var(--watch-solid-dark));
+        --warn-bg: light-dark(var(--warn-bg-light), var(--warn-bg-dark));
+        --warn-border: light-dark(var(--warn-border-light), var(--warn-border-dark));
+        --warn-ink: light-dark(var(--warn-ink-light), var(--warn-ink-dark));
+        --warn-solid: light-dark(var(--warn-solid-light), var(--warn-solid-dark));
+        --danger-bg: light-dark(var(--danger-bg-light), var(--danger-bg-dark));
+        --danger-border: light-dark(var(--danger-border-light), var(--danger-border-dark));
+        --danger-ink: light-dark(var(--danger-ink-light), var(--danger-ink-dark));
+        --danger-solid: light-dark(var(--danger-solid-light), var(--danger-solid-dark));
+        --band5-bg: light-dark(var(--band5-bg-light), var(--band5-bg-dark));
+        --band5-border: light-dark(var(--band5-border-light), var(--band5-border-dark));
+        --band5-ink: light-dark(var(--band5-ink-light), var(--band5-ink-dark));
+        --band24-bg: light-dark(var(--band24-bg-light), var(--band24-bg-dark));
+        --band24-border: light-dark(var(--band24-border-light), var(--band24-border-dark));
+        --band24-ink: light-dark(var(--band24-ink-light), var(--band24-ink-dark));
+        --ble-bg: light-dark(var(--ble-bg-light), var(--ble-bg-dark));
+        --ble-border: light-dark(var(--ble-border-light), var(--ble-border-dark));
+        --ble-ink: light-dark(var(--ble-ink-light), var(--ble-ink-dark));
+        --meter-track: light-dark(var(--meter-track-light), var(--meter-track-dark));
+        --bezel: light-dark(var(--bezel-light), var(--bezel-dark));
+        --shadow: light-dark(var(--shadow-light), var(--shadow-dark));
+        --focus: light-dark(var(--focus-light), var(--focus-dark));
+        --btn-primary-text: light-dark(#ffffff, #081226);
+        --btn-danger-text: light-dark(#ffffff, #250407);
+        --btn-ok-text: light-dark(#ffffff, #022017);
+      }
+    }
+
+    :root:has(> head > meta[name="color-scheme"][content="dark"]) {
+      color-scheme: dark;
+    }
+    :root:has(> head > meta[name="color-scheme"][content="light"]) {
+      color-scheme: light;
+    }
+
+    /* =========================================================
+       2. Reset & Base Typography
+       ========================================================= */
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: var(--page-bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
+      font-size: 15px;
+      line-height: 1.48;
+      word-break: keep-all;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, select, textarea {
+      font: inherit;
+      color: inherit;
+    }
+
+    :where(button, input, select, textarea, a, [tabindex]):focus-visible {
+      outline: 3px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      padding: 0;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    .bluefy-bar {
+      flex: none;
+      background: var(--card-bg);
+      border-bottom: 1px solid var(--border);
+      padding: 7px 12px 9px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-height: 54px;
+    }
+
+    .app-brand {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .app-brand-title {
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .app-brand-sub {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex: none;
+    }
+
+    .subnav-back-btn {
+      min-block-size: 38px;
+      padding: 0 10px;
+      border-radius: 10px;
+      border: 1.5px solid var(--border);
+      background: var(--card-subtle);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+      flex: none;
+    }
+
+    .icon-circle-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      border: 1.5px solid var(--border);
+      background: var(--card-subtle);
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex: none;
+    }
+
+    .conn-chip {
+      flex: none;
+      min-block-size: 34px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      border: 1.5px solid var(--ok-border);
+      background: var(--ok-bg);
+      color: var(--ok-ink);
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .conn-chip.is-warn {
+      border-color: var(--warn-border);
+      background: var(--warn-bg);
+      color: var(--warn-ink);
+    }
+
+    .conn-chip.is-off {
+      border-color: var(--danger-border);
+      background: var(--danger-bg);
+      color: var(--danger-ink);
+    }
+
+    .conn-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: currentColor;
+      flex: none;
+    }
+
+    .phone-content {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      scrollbar-width: none;
+    }
+    .phone-content::-webkit-scrollbar {
+      display: none;
+    }
+
+    .panel-inner {
+      padding: 13px 13px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    /* Bottom Navigation Tab Bar: 4 Tabs (홈 / 점검 / 기록 / 설정) */
+    .bottom-tablist {
+      flex: none;
+      background: var(--card-bg);
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      padding-bottom: 10px;
+      position: relative;
+    }
+
+    .bottom-tab {
+      position: relative;
+      min-block-size: 58px;
+      border: 0;
+      background: transparent;
+      color: var(--text-muted);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      padding: 6px 4px 4px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .bottom-tab[aria-selected="true"] {
+      color: var(--brand);
+    }
+
+    .bottom-tab[aria-selected="true"]::before {
+      content: "";
+      position: absolute;
+      inset: 0 16px auto 16px;
+      border-block-start: 3.5px solid var(--brand);
+      border-radius: 0 0 3px 3px;
+    }
+
+    .bottom-tab .tab-icon {
+      width: 22px;
+      height: 22px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .bottom-tab .tab-badge {
+      position: absolute;
+      top: 5px;
+      right: 18px;
+      min-width: 18px;
+      height: 18px;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: var(--danger-solid);
+      color: var(--btn-danger-text);
+      font-size: 11px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1.5px solid var(--card-bg);
+    }
+
+    .home-indicator {
+      position: absolute;
+      bottom: 4px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 120px;
+      height: 4px;
+      border-radius: 999px;
+      background: var(--border-strong);
+      pointer-events: none;
+    }
+    /* =========================================================
+       6. Reusable App UI Primitives
+       ========================================================= */
+    .screen-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .screen-heading h2,
+    .screen-heading h3 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 900;
+      letter-spacing: -0.02em;
+    }
+
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 15px;
+      padding: 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .card-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+    }
+
+    .muted {
+      color: var(--text-muted);
+      font-size: 12.5px;
+    }
+
+    /* Status Badges (Color + Shape Icon + Text) */
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      border: 1.5px solid transparent;
+      white-space: nowrap;
+      line-height: 1.25;
+    }
+
+    .status-ok {
+      background: var(--ok-bg);
+      border-color: var(--ok-border);
+      color: var(--ok-ink);
+    }
+
+    .status-watch {
+      background: var(--watch-bg);
+      border-color: var(--watch-border);
+      color: var(--watch-ink);
+    }
+
+    .status-warn {
+      background: var(--warn-bg);
+      border-color: var(--warn-border);
+      color: var(--warn-ink);
+    }
+
+    .status-danger {
+      background: var(--danger-bg);
+      border-color: var(--danger-border);
+      color: var(--danger-ink);
+    }
+
+    .status-neutral {
+      background: var(--card-subtle);
+      border-color: var(--border);
+      color: var(--text-secondary);
+    }
+
+    /* Band & Protocol Tags */
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: 7px;
+      font-size: 11.5px;
+      font-weight: 800;
+      border: 1.5px solid transparent;
+      white-space: nowrap;
+    }
+
+    .tag-5g {
+      background: var(--band5-bg);
+      border-color: var(--band5-border);
+      color: var(--band5-ink);
+    }
+
+    .tag-24g {
+      background: var(--band24-bg);
+      border-color: var(--band24-border);
+      color: var(--band24-ink);
+    }
+
+    .tag-ble {
+      background: var(--ble-bg);
+      border-color: var(--ble-border);
+      color: var(--ble-ink);
+    }
+
+    .tag-new {
+      background: var(--danger-solid);
+      border-color: var(--danger-solid);
+      color: var(--btn-danger-text);
+    }
+
+    .tag-base {
+      background: var(--ok-bg);
+      border-color: var(--ok-border);
+      color: var(--ok-ink);
+    }
+
+    /* Buttons (Minimum 44px touch target) */
+    .btn {
+      min-block-size: 44px;
+      padding: 0 14px;
+      border-radius: 12px;
+      border: 1.5px solid transparent;
+      font-size: 14.5px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-block {
+      width: 100%;
+    }
+
+    .btn-primary {
+      background: var(--brand);
+      color: var(--btn-primary-text);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--brand-hover);
+    }
+
+    .btn-ok {
+      background: var(--ok-solid);
+      color: var(--btn-ok-text);
+    }
+
+    .btn-danger {
+      background: var(--danger-solid);
+      color: var(--btn-danger-text);
+    }
+
+    .btn-outline {
+      background: var(--card-bg);
+      border-color: var(--border-strong);
+      color: var(--text);
+    }
+
+    .btn-subtle {
+      background: var(--card-subtle);
+      border-color: var(--border);
+      color: var(--text);
+    }
+
+    .btn-danger-outline {
+      background: var(--danger-bg);
+      border-color: var(--danger-border);
+      color: var(--danger-ink);
+    }
+
+    .btn-ok-outline {
+      background: var(--ok-bg);
+      border-color: var(--ok-border);
+      color: var(--ok-ink);
+    }
+
+    .btn-warn-outline {
+      background: var(--warn-bg);
+      border-color: var(--warn-border);
+      color: var(--warn-ink);
+    }
+
+    .btn-active-state {
+      box-shadow: inset 0 0 0 2px currentColor;
+    }
+
+    .btn-compact {
+      min-block-size: 38px;
+      padding: 0 11px;
+      font-size: 13px;
+      border-radius: 10px;
+    }
+
+    .btn-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .btn-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 7px;
+    }
+
+    /* Callout Banners */
+    .callout {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      padding: 11px 12px;
+      border-radius: 13px;
+      border: 1.5px solid var(--border);
+      background: var(--card-subtle);
+      font-size: 12.5px;
+      line-height: 1.45;
+    }
+
+    .callout strong {
+      display: block;
+      font-size: 13.5px;
+      font-weight: 800;
+      margin-bottom: 2px;
+    }
+
+    .callout p {
+      margin: 0;
+    }
+
+    .callout-ok {
+      background: var(--ok-bg);
+      border-color: var(--ok-border);
+      color: var(--ok-ink);
+    }
+
+    .callout-warn {
+      background: var(--warn-bg);
+      border-color: var(--warn-border);
+      color: var(--warn-ink);
+    }
+
+    .callout-danger {
+      background: var(--danger-bg);
+      border-color: var(--danger-border);
+      color: var(--danger-ink);
+    }
+
+    .callout-watch {
+      background: var(--watch-bg);
+      border-color: var(--watch-border);
+      color: var(--watch-ink);
+    }
+
+    /* =========================================================
+       7. Native <progress> (Styled per modern-web-guidance)
+       ========================================================= */
+    progress.c5-progress {
+      appearance: none;
+      width: 100%;
+      height: 12px;
+      border: 0 solid;
+      border-radius: 999px;
+      overflow: clip;
+      background: var(--meter-track);
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.14);
+      display: block;
+    }
+
+    progress.c5-progress::-webkit-progress-bar {
+      background: transparent;
+    }
+
+    progress.c5-progress::-webkit-progress-value {
+      background: var(--brand);
+      border-radius: 999px;
+      transition: inline-size 0.3s ease;
+    }
+
+    progress.c5-progress::-moz-progress-bar {
+      background: var(--brand);
+      border-radius: 999px;
+      transition: inline-size 0.3s ease;
+    }
+
+    progress.c5-progress.is-ok::-webkit-progress-value {
+      background: var(--ok-solid);
+    }
+
+    progress.c5-progress.is-ok::-moz-progress-bar {
+      background: var(--ok-solid);
+    }
+
+    /* =========================================================
+       8. Screen-Specific Components (11 Screens)
+       ========================================================= */
+
+    /* Screen 1: Connection */
+    .board-hero {
+      border-radius: 16px;
+      padding: 14px;
+      background: var(--card-bg);
+      border: 2px solid var(--ok-border);
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .board-hero.is-warn { border-color: var(--warn-border); }
+    .board-hero.is-off { border-color: var(--danger-border); }
+
+    .board-name {
+      font-size: 20px;
+      font-weight: 900;
+      letter-spacing: -0.02em;
+    }
+
+    .spec-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+    }
+
+    .spec-box {
+      background: var(--card-subtle);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+    }
+
+    .spec-k {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+
+    .spec-v {
+      font-size: 13.5px;
+      font-weight: 800;
+      margin-top: 2px;
+    }
+
+    .step-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .step-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .step-num {
+      flex: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--brand-soft);
+      color: var(--brand-ink);
+      font-size: 12px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Screen 2: Home (Classroom Rotation) */
+    .room-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .room-card {
+      width: 100%;
+      text-align: left;
+      background: var(--card-bg);
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .room-card[aria-pressed="true"] {
+      border-color: var(--brand);
+      border-inline-start-width: 6px;
+      background: var(--brand-soft);
+    }
+
+    .room-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .room-title {
+      font-size: 16px;
+      font-weight: 900;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .room-meta-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    /* Screen 3: Baseline Builder */
+    .big-stat-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .big-stat {
+      background: var(--card-subtle);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 11px;
+    }
+
+    .big-stat-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .big-stat-num {
+      font-size: 26px;
+      font-weight: 900;
+      line-height: 1.15;
+      margin-top: 3px;
+      letter-spacing: -0.03em;
+    }
+
+    .big-stat-num small {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .big-stat-sub {
+      margin-top: 3px;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    /* Screen 4: Inspecting (Main) */
+    .verdict-banner {
+      border-radius: 16px;
+      padding: 13px 14px;
+      border: 2px solid var(--danger-border);
+      border-inline-start-width: 7px;
+      background: var(--danger-bg);
+      color: var(--danger-ink);
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .verdict-banner.is-warn {
+      border-color: var(--warn-border);
+      background: var(--warn-bg);
+      color: var(--warn-ink);
+    }
+
+    .verdict-banner.is-ok {
+      border-color: var(--ok-border);
+      background: var(--ok-bg);
+      color: var(--ok-ink);
+    }
+
+    .verdict-level {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 19px;
+      font-weight: 900;
+      letter-spacing: -0.02em;
+    }
+
+    .verdict-desc {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1.4;
+    }
+
+    .live-strip {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 9px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .live-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .live-info {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .pulse-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--ok-solid);
+      flex: none;
+      box-shadow: 0 0 0 4px var(--ok-bg);
+      animation: livePulse 1.8s infinite;
+    }
+
+    @keyframes livePulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.22); opacity: 0.72; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .pulse-dot { animation: none; }
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 7px;
+    }
+
+    .kpi-tile {
+      background: var(--card-bg);
+      border: 1.5px solid var(--border);
+      border-radius: 13px;
+      padding: 9px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .kpi-tile.is-alert { border-color: var(--danger-border); background: var(--danger-bg); }
+    .kpi-tile.is-warn { border-color: var(--warn-border); background: var(--warn-bg); }
+
+    .kpi-k { font-size: 11px; font-weight: 800; color: var(--text-muted); }
+    .kpi-v { font-size: 22px; font-weight: 900; line-height: 1.1; letter-spacing: -0.03em; }
+    .kpi-delta { font-size: 11px; font-weight: 800; color: var(--text-secondary); }
+    .kpi-tile.is-alert .kpi-v, .kpi-tile.is-alert .kpi-delta { color: var(--danger-ink); }
+    .kpi-tile.is-warn .kpi-v, .kpi-tile.is-warn .kpi-delta { color: var(--warn-ink); }
+
+    /* BLE Near-Device Comparison */
+    .ble-bars {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .ble-bar-row {
+      display: grid;
+      grid-template-columns: 64px 1fr 44px;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .ble-track {
+      height: 10px;
+      border-radius: 999px;
+      background: var(--meter-track);
+      overflow: hidden;
+    }
+
+    .ble-fill-base { height: 100%; background: var(--text-muted); border-radius: 999px; }
+    .ble-fill-now { height: 100%; background: var(--warn-solid); border-radius: 999px; }
+    .ble-fill-now.is-danger { background: var(--danger-solid); }
+    .ble-fill-now.is-ok { background: var(--ok-solid); }
+
+    /* Signal List & Cards */
+    .section-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13.5px;
+      font-weight: 800;
+      color: var(--text);
+      margin-top: 2px;
+    }
+
+    .signal-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .sig-card {
+      background: var(--card-bg);
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      padding: 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .sig-card-btn {
+      width: 100%;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .sig-card-btn:hover {
+      filter: brightness(0.98);
+    }
+
+    .sig-card.is-new-danger {
+      border-color: var(--danger-border);
+      border-inline-start: 6px solid var(--danger-solid);
+      background: var(--danger-bg);
+    }
+
+    .sig-card.is-new-warn {
+      border-color: var(--warn-border);
+      border-inline-start: 6px solid var(--warn-solid);
+      background: var(--warn-bg);
+    }
+
+    .sig-card.is-new-watch {
+      border-color: var(--watch-border);
+      border-inline-start: 6px solid var(--watch-solid);
+      background: var(--watch-bg);
+    }
+
+    .sig-card.is-baseline {
+      background: var(--card-subtle);
+    }
+
+    .sig-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .sig-tags {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .sig-name {
+      font-size: 15.5px;
+      font-weight: 900;
+      letter-spacing: -0.015em;
+      word-break: break-word;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .sig-reason {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    .sig-card.is-new-danger .sig-reason { color: var(--danger-ink); }
+    .sig-card.is-new-warn .sig-reason { color: var(--warn-ink); }
+    .sig-card.is-new-watch .sig-reason { color: var(--watch-ink); }
+
+    .sig-meta {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 4px 8px;
+    }
+
+    .rssi-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .rssi-meter {
+      height: 9px;
+      border-radius: 999px;
+      background: var(--meter-track);
+      border: 1px solid var(--border);
+      overflow: hidden;
+      display: flex;
+    }
+
+    .rssi-fill { height: 100%; border-radius: 999px; }
+    .rssi-fill.lvl-danger { background: var(--danger-solid); }
+    .rssi-fill.lvl-warn { background: var(--warn-solid); }
+    .rssi-fill.lvl-watch { background: var(--watch-solid); }
+    .rssi-fill.lvl-muted { background: var(--text-muted); }
+
+    .rssi-val {
+      font-size: 12.5px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    /* Screen 5: Signal Detail Chart */
+    .chart-box {
+      background: var(--card-subtle);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 10px 6px;
+    }
+
+    .chart-svg {
+      width: 100%;
+      height: 124px;
+      display: block;
+    }
+
+    /* Screen 6: Search & Filters */
+    .search-input {
+      min-block-size: 44px;
+      width: 100%;
+      padding: 0 13px;
+      border-radius: 12px;
+      border: 1.5px solid var(--border-strong);
+      background: var(--card-bg);
+      color: var(--text);
+      font-size: 14.5px;
+      font-weight: 600;
+    }
+
+    .chip-scroller {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+      scrollbar-width: none;
+    }
+    .chip-scroller::-webkit-scrollbar { display: none; }
+
+    .filter-chip {
+      flex: none;
+      min-block-size: 36px;
+      padding: 0 11px;
+      border-radius: 999px;
+      border: 1.5px solid var(--border);
+      background: var(--card-bg);
+      color: var(--text-secondary);
+      font-size: 12.5px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .filter-chip[aria-pressed="true"] {
+      background: var(--brand);
+      border-color: var(--brand);
+      color: var(--btn-primary-text);
+    }
+
+    /* Screen 7: Result Summary (Screenshot-friendly Table) */
+    .summary-shot-card {
+      background: var(--card-bg);
+      border: 2px solid var(--border-strong);
+      border-radius: 16px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .table-wrapper {
+      overflow-x: auto;
+      max-inline-size: 100%;
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      container-type: inline-size;
+    }
+
+    table.summary-table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 12px;
+    }
+
+    table.summary-table caption {
+      text-align: left;
+      padding: 6px 8px;
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--text-secondary);
+      background: var(--card-subtle);
+      border-bottom: 1px solid var(--border);
+    }
+
+    table.summary-table thead th {
+      position: sticky;
+      inset-block-start: 0;
+      background: var(--card-subtle);
+      color: var(--text-muted);
+      font-weight: 800;
+      text-align: left;
+      padding: 6px 6px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+      z-index: 1;
+    }
+
+    table.summary-table tbody th,
+    table.summary-table tbody td {
+      padding: 7px 6px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+      font-weight: 700;
+      text-align: left;
+    }
+
+    table.summary-table tbody tr:last-child th,
+    table.summary-table tbody tr:last-child td {
+      border-bottom: 0;
+    }
+
+    /* Screen 8: Records List */
+    .record-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .record-row {
+      background: var(--card-bg);
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 11px;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .record-check {
+      width: 22px;
+      height: 22px;
+      margin-top: 2px;
+      flex: none;
+      cursor: pointer;
+    }
+
+    .record-open-btn {
+      flex: 1;
+      min-width: 0;
+      border: 0;
+      background: transparent;
+      padding: 0;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    /* Screen 9: Export */
+    .export-preview {
+      background: var(--card-subtle);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 10px;
+      font-size: 11.5px;
+      line-height: 1.45;
+      color: var(--text-secondary);
+      white-space: pre-wrap;
+      word-break: break-all;
+      max-height: 120px;
+      overflow-y: auto;
+      margin: 0;
+    }
+
+    /* Screen 10: Settings & Form Controls */
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .field label,
+    .field-label {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: var(--text);
+    }
+
+    .field-hint {
+      margin: 0;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .text-input,
+    .textarea-input {
+      min-block-size: 42px;
+      padding: 8px 11px;
+      border-radius: 11px;
+      border: 1.5px solid var(--border-strong);
+      background: var(--card-subtle);
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 700;
+      width: 100%;
+    }
+
+    .textarea-input {
+      min-block-size: 68px;
+      resize: vertical;
+      font-weight: 600;
+      line-height: 1.4;
+    }
+
+    .radio-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+
+    .radio-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .radio-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .radio-pill {
+      position: relative;
+    }
+
+    .radio-pill input {
+      position: absolute;
+      opacity: 0;
+      inset: 0;
+      cursor: pointer;
+    }
+
+    .radio-pill span {
+      min-block-size: 40px;
+      padding: 4px 6px;
+      border-radius: 10px;
+      border: 1.5px solid var(--border);
+      background: var(--card-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--text-secondary);
+    }
+
+    .radio-pill input:checked + span {
+      background: var(--brand-soft);
+      border-color: var(--brand);
+      color: var(--brand-ink);
+    }
+
+    .radio-pill input:focus-visible + span {
+      outline: 3px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 4px 0;
+    }
+
+    input[type="checkbox"][switch] {
+      accent-color: var(--brand);
+      width: 24px;
+      height: 24px;
+      margin: 0;
+      cursor: pointer;
+      flex: none;
+    }
+
+    input[type="checkbox"][switch]:focus-visible {
+      outline: 3px solid var(--focus);
+      outline-offset: 4px;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--brand);
+      min-block-size: 32px;
+      cursor: pointer;
+    }
+
+    .stepper {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .stepper-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      border: 1.5px solid var(--border-strong);
+      background: var(--card-subtle);
+      font-size: 18px;
+      font-weight: 900;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .theme-3way {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .theme-opt {
+      min-block-size: 46px;
+      padding: 6px 6px;
+      border-radius: 11px;
+      border: 1.5px solid var(--border);
+      background: var(--card-subtle);
+      color: var(--text-secondary);
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      line-height: 1.25;
+    }
+
+    .theme-opt[aria-pressed="true"] {
+      background: var(--brand-soft);
+      border-color: var(--brand);
+      color: var(--brand-ink);
+    }
+
+    .theme-opt small {
+      font-size: 10.5px;
+      font-weight: 600;
+      opacity: 0.9;
+    }
+
+    .danger-zone {
+      background: var(--danger-bg);
+      border: 1.5px solid var(--danger-border);
+      border-radius: 15px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .danger-zone h4 {
+      margin: 0;
+      font-size: 14.5px;
+      font-weight: 900;
+      color: var(--danger-ink);
+    }
+
+    .danger-zone p {
+      margin: 0;
+      font-size: 12.5px;
+      color: var(--danger-ink);
+    }
+
+    /* Screen 11: Help & Limitations */
+    .limit-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .limit-item {
+      background: var(--card-subtle);
+      border: 1px solid var(--border);
+      border-inline-start: 4px solid var(--warn-solid);
+      border-radius: 10px;
+      padding: 9px 10px;
+      font-size: 12.5px;
+    }
+
+    .limit-item strong {
+      display: block;
+      font-size: 13.5px;
+      margin-bottom: 2px;
+      color: var(--text);
+    }
+
+    /* Toast feedback inside phone */
+    .phone-toast {
+      position: absolute;
+      left: 12px;
+      right: 12px;
+      bottom: 76px;
+      background: var(--text);
+      color: var(--card-bg);
+      padding: 10px 13px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 700;
+      box-shadow: 0 8px 24px var(--shadow);
+      z-index: 10;
+    }
+
+    .phone-toast[hidden] {
+      display: none;
+    }
+
+    /* =========================================================
+       10. Native Modal <dialog> (Confirmations & Add Classroom)
+       ========================================================= */
+    dialog.app-dialog {
+      max-width: 344px;
+      width: calc(100vw - 32px);
+      border: 2px solid var(--border-strong);
+      border-radius: 20px;
+      background: var(--card-bg);
+      color: var(--text);
+      padding: 19px;
+      box-shadow: 0 20px 50px var(--shadow);
+    }
+
+    dialog.app-dialog[open] {
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    dialog:modal {
+      overscroll-behavior: contain;
+    }
+
+    dialog::backdrop {
+      background: rgba(2, 6, 23, 0.62);
+      overflow: hidden;
+      overscroll-behavior: contain;
+    }
+
+    dialog.app-dialog h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 900;
+    }
+
+    dialog.app-dialog p {
+      margin: 0;
+      font-size: 13.5px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+
+    .dialog-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 4px;
+    }
+
+    @media (forced-colors: active) {
+      .status-pill, .tag, .card, .sig-card, .room-card, .verdict-banner, .btn, .filter-chip {
+        border: 1.5px solid CanvasText;
+      }
+      .bottom-tab[aria-selected="true"]::before {
+        border-block-start-color: Highlight;
+      }
+      .rssi-fill, .ble-fill-base, .ble-fill-now {
+        background: Highlight;
+      }
+    }
+
+    /* ---- 실제 앱용 배치 (시안의 폰 프레임 대신 화면 전체를 쓴다) ---- */
+    html { -webkit-text-size-adjust: 100%; }
+    body { min-height: 100vh; }
+    .app { max-width: 520px; margin: 0 auto; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; background: var(--surface-bg); }
+    .bluefy-bar { position: sticky; top: 0; z-index: 20; padding-top: max(7px, env(safe-area-inset-top)); }
+    .phone-content { overflow: visible; padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
+    .bottom-tablist { position: fixed; left: 0; right: 0; bottom: 0; max-width: 520px; margin: 0 auto; z-index: 30;
+      padding-bottom: max(10px, env(safe-area-inset-bottom)); border-inline: 1px solid var(--border); }
+    .phone-toast { position: fixed; left: 16px; right: 16px; max-width: 488px; margin: 0 auto; bottom: calc(80px + env(safe-area-inset-bottom)); z-index: 40; }
+    .banner-wrap { display: flex; flex-direction: column; gap: 8px; padding: 10px 13px 0; }
+    .banner-wrap:empty { display: none; }
+    .diag-pre { margin: 0; max-height: 240px; overflow: auto; white-space: pre-wrap; word-break: break-all; font: 12px/1.4 ui-monospace, Menlo, monospace; background: var(--page-bg); border-radius: 8px; padding: 8px; }
+    details.diag > summary { min-height: 44px; display: flex; align-items: center; font-weight: 800; cursor: pointer; }
+    .sim-card { border-style: dashed; }
+    .inline-input { width: 100%; }
+    button, select { touch-action: manipulation; }
+    .tab-badge[hidden], .banner-wrap:empty { display: none !important; }
 </style>
 </head>
 <body>
-<main>
-  <header>
-    <h1 id="title">시험장 신호 점검</h1>
-    <span class="pill b24" id="ver"></span>
-  </header>
-  <div id="banner"></div>
+<div class="app">
+  <div class="bluefy-bar" id="topBar"></div>
+  <div class="banner-wrap" id="banner" aria-live="polite"></div>
+  <main class="phone-content" id="content"><div class="panel-inner" id="screen"></div></main>
+  <div class="bottom-tablist" role="tablist" aria-label="시험장 무선 점검 하단 메뉴">
+    <button type="button" class="bottom-tab" role="tab" id="tab-home" aria-selected="true" data-tab="home">
+      <span class="tab-icon" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg></span>
+      <span>홈</span>
+    </button>
+    <button type="button" class="bottom-tab" role="tab" id="tab-inspect" aria-selected="false" data-tab="inspect">
+      <span class="tab-icon" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14"/></svg></span>
+      <span>점검</span>
+      <span class="tab-badge" id="inspectTabBadge" hidden>0</span>
+    </button>
+    <button type="button" class="bottom-tab" role="tab" id="tab-history" aria-selected="false" data-tab="history">
+      <span class="tab-icon" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h6"/></svg></span>
+      <span>기록</span>
+    </button>
+    <button type="button" class="bottom-tab" role="tab" id="tab-settings" aria-selected="false" data-tab="settings">
+      <span class="tab-icon" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span>
+      <span>설정</span>
+    </button>
+  </div>
+</div>
+<div id="phoneToast" class="phone-toast" role="status" aria-live="polite" hidden><span id="phoneToastMsg"></span></div>
 
-  <section id="v-home" class="view"></section>
-  <section id="v-baseline" class="view" hidden></section>
-  <section id="v-inspect" class="view" hidden></section>
-  <section id="v-records" class="view" hidden></section>
-  <section id="v-record" class="view" hidden></section>
-  <section id="v-settings" class="view" hidden>
-    <div id="settings-form"></div>
-    <section class="card" aria-labelledby="h-diag">
-      <h2 id="h-diag">진단 (문제가 있으면 이 칸을 스크린샷으로 보내 주세요)</h2>
-      <table>
-        <tr><td>주소</td><td id="e-url"></td></tr>
-        <tr><td>Web Bluetooth</td><td id="e-ble"></td></tr>
-        <tr><td>보안 컨텍스트</td><td id="e-sec"></td></tr>
-        <tr><td>지금 상태</td><td id="phase">-</td></tr>
-      </table>
-      <h3>진단 요약</h3>
-      <pre id="diag" style="max-height:none">(준비 중)</pre>
-      <div class="row" style="margin-top:8px"><button id="btn-diag" class="sub">진단 새로고침</button></div>
-      <h3>받은 줄 (원문)</h3>
-      <pre id="log" aria-live="off">(없음)</pre>
-    </section>
-  </section>
-</main>
-<nav class="tabs" role="tablist" aria-label="화면 이동">
-  <button role="tab" data-tab="home"><b aria-hidden="true">⌂</b>홈</button>
-  <button role="tab" data-tab="inspect"><b aria-hidden="true">◉</b>점검<span class="badge" id="tab-badge" hidden>0</span></button>
-  <button role="tab" data-tab="records"><b aria-hidden="true">☰</b>기록</button>
-  <button role="tab" data-tab="settings"><b aria-hidden="true">⚙</b>설정</button>
-</nav>
-<div id="toast" role="status"></div>
+<dialog id="confirmDialog" class="app-dialog" closedby="any" aria-labelledby="confirm-dialog-title">
+  <h1 id="confirm-dialog-title">정말 삭제할까요?</h1>
+  <p id="confirm-dialog-body"></p>
+  <form method="dialog" class="dialog-actions">
+    <button type="submit" value="cancel" class="btn btn-outline" id="confirm-dialog-cancel">취소</button>
+    <button type="submit" value="confirm" class="btn btn-danger" id="confirm-dialog-ok">삭제</button>
+  </form>
+</dialog>
+<dialog id="addRoomDialog" class="app-dialog" closedby="any" aria-labelledby="add-room-title">
+  <h1 id="add-room-title">새 교실 추가</h1>
+  <p>순회 점검할 교실 이름을 입력하세요. 교실마다 기준선을 따로 저장합니다.</p>
+  <form method="dialog" id="addRoomForm" style="display:flex; flex-direction:column; gap:10px;">
+    <div class="field">
+      <label for="newRoomNameInput">교실 이름</label>
+      <input id="newRoomNameInput" class="text-input" type="text" maxlength="20" placeholder="예: 3-7 또는 별관 2층" required />
+    </div>
+    <div class="dialog-actions">
+      <button type="submit" value="cancel" class="btn btn-outline" formnovalidate>취소</button>
+      <button type="submit" value="add" class="btn btn-primary" id="addRoomOk">추가</button>
+    </div>
+  </form>
+</dialog>
 
 <script>
 "use strict";
 // 오프라인 캐시 등록(Bluefy 3.9.3에는 serviceWorker가 없어 보통 "미지원"으로 끝난다). 서버로 보내는 것은 없다.
 (function () {
-  window.APP_VERSION = "0.3.0";
+  window.APP_VERSION = "0.4.0";
   window.SWINFO = { supported: ("serviceWorker" in navigator), file: location.protocol === "file:", reg: "시도 전", err: "", cached: "?" };
   function fire() { try { window.dispatchEvent(new Event("swinfo")); } catch (e) {} }
   if (!window.SWINFO.supported || window.SWINFO.file) {
@@ -160,41 +1883,87 @@
   var SVC = "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
   var RX  = "6e400002-b5a3-f393-e0a9-e50e24dcca9e"; // 폰 -> 보드
   var TX  = "6e400003-b5a3-f393-e0a9-e50e24dcca9e"; // 보드 -> 폰
-  var KEY = "inspect-ios-v1";
+  var KEY = "inspect-ios-v1";                          // v0.3.0과 같은 저장 키(기준선·설정 유지)
   var SIM = new URLSearchParams(location.search).get("sim") === "1";
   var $ = function (id) { return document.getElementById(id); };
-  var LEVEL = { high: { t: "높음", c: "bad", r: 3 }, caution: { t: "주의", c: "warn", r: 2 }, watch: { t: "관찰", c: "b24", r: 1 }, none: { t: "정상", c: "ok", r: 0 } };
+  // 저장값(record.level 등)은 v0.3.0과 같은 high/caution/watch/none. 화면 표현만 시안의 danger/warn/watch/ok에 맞춘다.
+  var LV = {
+    high:    { t: "높음", key: "danger", cls: "status-danger", card: "is-new-danger", bar: "lvl-danger", r: 3 },
+    caution: { t: "주의", key: "warn",   cls: "status-warn",   card: "is-new-warn",   bar: "lvl-warn",   r: 2 },
+    watch:   { t: "관찰", key: "watch",  cls: "status-watch",  card: "is-new-watch",  bar: "lvl-watch",  r: 1 },
+    none:    { t: "정상", key: "ok",     cls: "status-ok",     card: "is-baseline",   bar: "lvl-muted",  r: 0 }
+  };
   var STATUS = ["확인함", "오탐", "조치함"];
-  var DISCLAIM = "참고용입니다. 최종 판단은 감독 교사가 합니다. Wi-Fi·블루투스를 끈 휴대폰, 꺼진 기기는 이 점검으로 보이지 않습니다.";
   var HOTSPOT_RE = /iphone|ipad|galaxy|android|hotspot|핫스팟|\bsm-|pixel|redmi|xiaomi|tether|mobile ?ap|아이폰|갤럭시/i;
+  var NOTE_REF = "참고용이며 최종 판단은 감독관에게 있습니다.";
+  var NOTE_LIMIT = "전원이 꺼진 기기·Wi-Fi/블루투스를 끈 휴대폰은 탐지되지 않습니다. 페이지는 인터넷으로 열고, 점검 데이터는 이 아이폰에만 저장됩니다.";
 
-  function h(tag, attrs) {
-    var e = document.createElement(tag), a = attrs || {};
-    Object.keys(a).forEach(function (k) {
-      var v = a[k]; if (v == null || v === false) return;
-      if (k === "class") e.className = v; else if (k === "text") e.textContent = v;
-      else if (k === "value") e.value = v;
-      else if (k.slice(0, 2) === "on") e[k] = v; else e.setAttribute(k, v === true ? "" : v);
-    });
-    for (var i = 2; i < arguments.length; i++) add(e, arguments[i]);
-    return e;
-  }
-  function add(e, c) {
-    if (c == null || c === false) return;
-    if (Array.isArray(c)) { c.forEach(function (x) { add(e, x); }); return; }
-    e.appendChild(typeof c === "object" ? c : document.createTextNode(String(c)));
-  }
-  function pill(cls, text) { return h("span", { class: "pill " + cls, text: text }); }
+  function esc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+      function statusIconSvg(level) {
+      if (level === "danger") {
+        return `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="7.86 2 16.14 2 22 7.86 22 16.14 16.14 22 7.86 22 2 16.14 2 7.86 7.86 2"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>`;
+      }
+      if (level === "warn") {
+        return `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`;
+      }
+      if (level === "watch") {
+        return `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>`;
+      }
+      return `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>`;
+    }
+
+    function rssiMeta(rssi) {
+      const pct = Math.max(12, Math.min(100, Math.round(((rssi + 95) / 55) * 100)));
+      if (rssi >= -55) return { pct, label: "매우 가까움" };
+      if (rssi >= -65) return { pct, label: "가까움" };
+      if (rssi >= -75) return { pct, label: "보통" };
+      return { pct, label: "약함" };
+    }
+
+    function signalCheckLabel(status) {
+      if (status === "confirmed") return "확인함";
+      if (status === "false_positive") return "오탐";
+      return "미확인";
+    }
+  function icon(lv) { return statusIconSvg(LV[lv].key); }
   function p2(n) { return ("0" + n).slice(-2); }
   function hms(d) { d = d || new Date(); return p2(d.getHours()) + ":" + p2(d.getMinutes()) + ":" + p2(d.getSeconds()); }
+  function hm(ms) { var d = new Date(ms); return p2(d.getHours()) + ":" + p2(d.getMinutes()); }
   function fdt(ms) { if (!ms) return "-"; var d = new Date(ms); return d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()) + " " + hms(d); }
   function dur(ms) { var s = Math.max(0, Math.round(ms / 1000)); return Math.floor(s / 60) + "분 " + p2(s % 60) + "초"; }
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  function maskAddr(a) { var p = String(a || "").split(":"); return p.length === 6 ? p[0] + ":" + p[1] + ":••:" + p[4] + ":" + p[5] : a; }
+  function bandOf(ch) { return ch >= 36 ? "5GHz" : "2.4GHz"; }
+  function bandCls(b) { return b === "5GHz" ? "tag-5g" : b === "2.4GHz" ? "tag-24g" : "tag-ble"; }
+  function rssiMeta(r) {
+    var pct = Math.max(12, Math.min(100, Math.round(((r + 95) / 55) * 100)));
+    return { pct: pct, label: r >= -55 ? "매우 가까움" : r >= -65 ? "가까움" : r >= -75 ? "보통" : "약함" };
+  }
   var toastT = null;
-  function toast(t) { var el = $("toast"); el.textContent = t; el.style.display = "block"; clearTimeout(toastT); toastT = setTimeout(function () { el.style.display = "none"; }, 3500); }
-  function confirmBox(msg) { try { return window.confirm(msg); } catch (e) { return false; } }
+  function toast(t) { var b = $("phoneToast"); $("phoneToastMsg").textContent = t; b.hidden = false; clearTimeout(toastT); toastT = setTimeout(function () { b.hidden = true; }, 3200); }
 
-  // =========================================================== 저장소 (localStorage: 교실·기준선·설정 / IndexedDB: 점검 기록)
+  // 확인창은 <dialog>로 띄운다(window.confirm은 일부 앱 브라우저에서 막힐 수 있음). 지원 안 하면 confirm으로 대신한다.
+  var confirmDlg = $("confirmDialog"), addDlg = $("addRoomDialog"), confirmResolve = null;
+  function askConfirm(title, body, okLabel, danger) {
+    if (!confirmDlg.showModal) { try { return Promise.resolve(window.confirm(title + "\n" + body)); } catch (e) { return Promise.resolve(false); } }
+    return new Promise(function (res) {
+      confirmResolve = res; $("confirm-dialog-title").textContent = title; $("confirm-dialog-body").textContent = body;
+      var ok = $("confirm-dialog-ok"); ok.textContent = okLabel || "삭제"; ok.className = "btn " + (danger === false ? "btn-primary" : "btn-danger");
+      confirmDlg.returnValue = ""; confirmDlg.showModal();
+    });
+  }
+  confirmDlg.addEventListener("close", function () { var r = confirmResolve; confirmResolve = null; if (r) r(confirmDlg.returnValue === "confirm"); });
+  // closedby="any"를 모르는 브라우저(iOS WebKit 등)에서는 바깥을 누르면 닫히게 한다.
+  if (!("closedBy" in HTMLDialogElement.prototype)) {
+    [confirmDlg, addDlg].forEach(function (d) {
+      d.addEventListener("click", function (e) {
+        var r = d.getBoundingClientRect();
+        if (e.target === d && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) d.close("cancel");
+      });
+    });
+  }
+
+  // =========================================================== 저장소 (localStorage: 교실·기준선·설정 / IndexedDB: 점검 기록) — v0.3.0과 같은 형식
   var DEF = { interval: 15, thr: -65, consec: 2, bleThr: -70, bleOn: true, teacher: 0, baselineScans: 5, exceptions: [] };
   var store = { rooms: [], sel: null, settings: {}, lastExport: null };
   var lsOk = true, idbState = "확인 중";
@@ -207,6 +1976,7 @@
   function saveStore() { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { lsOk = false; toast("이 브라우저는 설정 저장이 안 됩니다."); } }
   function S() { return store.settings; }
   function room(id) { for (var i = 0; i < store.rooms.length; i++) if (store.rooms[i].id === id) return store.rooms[i]; return null; }
+  function activeRoom() { return room(store.sel) || null; }
 
   var recs = [], db = null, memOnly = false;
   function idb() {
@@ -238,7 +2008,7 @@
     .then(function (all) { recs = all || []; render(); }).catch(function (e) { dbFail(e); });
 
   // =========================================================== BLE 연결과 줄 파서 (프로토콜 c5-0.2 그대로)
-  var device = null, rxChar = null, buf = "", lines = [], connected = false, deviceName = "";
+  var device = null, rxChar = null, buf = "", lines = [], connected = false, connecting = false, deviceName = "";
   var dec = new TextDecoder(), enc = new TextEncoder();
   var diag = { rawBytes: 0, rawNotify: 0, helloAt: null, scanSentAt: null, ackAt: null, hi: "-", prog: "", connTime: null, connCount: 0,
     discs: [], scans: [], lastLine: "(없음)", lastLineAt: null, totalLines: 0, mismatch: 0,
@@ -248,7 +2018,7 @@
   function logLine(l) {
     diag.totalLines++; diag.lastLine = l.length > 90 ? l.slice(0, 90) + "…" : l; diag.lastLineAt = new Date();
     lines.push(l); if (lines.length > 200) lines.shift();
-    $("log").textContent = lines.join("\n");
+    var el = $("log"); if (el) el.textContent = lines.join("\n");
   }
   function handle(l) {
     logLine(l);
@@ -304,22 +2074,30 @@
     diag.scanSentAt = new Date(); send("SCAN");
   }
   function onDisconnected() {
-    connected = false;
+    connected = false; connecting = false;
     diag.discs.push(hms() + (cur ? " (스캔 도중 W" + cur.wn + "/B" + cur.bn + ")" : ""));
     if (cur) { cur.res = "도중 끊김"; cur = null; } scanStartAt = null;
-    toast("보드 연결이 끊어졌습니다. 홈에서 [보드 연결]을 다시 누르세요.");
+    toast("보드 연결이 끊어졌습니다. [보드 연결]을 다시 누르세요.");
+    render();
+  }
+  function afterConnect() {
+    connected = true; connecting = false; diag.connTime = new Date(); diag.connCount++;
+    toast("연결됨: " + deviceName);
+    if ((ins && ins.running && !ins.paused) || (bl && bl.active)) startBoard();   // 점검·기준선 도중 재연결
+    if (view === "connect" && !ins) go("home");
     render();
   }
   function connect() {
-    if (SIM) { connected = true; deviceName = "ExamSensor-SIM"; hello = "c5-sim / ESP32-C5"; render(); return; }
+    if (connected || connecting) return;
+    if (SIM) { deviceName = "ExamSensor-SIM"; hello = "c5-sim / ESP32-C5"; afterConnect(); return; }
     if (!navigator.bluetooth) { toast("이 브라우저는 블루투스를 쓸 수 없습니다. Bluefy로 https 주소를 여세요."); return; }
-    $("btn-conn") && ($("btn-conn").disabled = true);
+    connecting = true; render();
     navigator.bluetooth.requestDevice({ filters: [{ namePrefix: "ExamSensor" }], optionalServices: [SVC] })
-      .then(function (d) { device = d; deviceName = d.name || ""; d.addEventListener("gattserverdisconnected", onDisconnected); toast("연결 중… " + deviceName); return d.gatt.connect(); })
+      .then(function (d) { device = d; deviceName = d.name || ""; d.addEventListener("gattserverdisconnected", onDisconnected); return d.gatt.connect(); })
       .then(function (srv) { return srv.getPrimaryService(SVC); })
       .then(function (svc) { return Promise.all([svc.getCharacteristic(TX), svc.getCharacteristic(RX)]); })
       .then(function (c) {
-        rxChar = c[1]; buf = ""; lines = []; $("log").textContent = "(없음)"; cur = null; scanStartAt = null; q = Promise.resolve();
+        rxChar = c[1]; buf = ""; lines = []; cur = null; scanStartAt = null; q = Promise.resolve();
         diag.rawBytes = 0; diag.rawNotify = 0; diag.helloAt = null; diag.prog = "";
         c[0].addEventListener("characteristicvaluechanged", onNotify);
         return c[0].startNotifications();
@@ -329,17 +2107,15 @@
         return Promise.resolve(rxChar.writeValueWithResponse ? rxChar.writeValueWithResponse(data) : rxChar.writeValue(data))
           .then(function () { diag.hi = hms() + " HI 전송 성공"; }, function (e) { diag.hi = hms() + " HI 전송 실패: " + (e && e.message); });
       })
-      .then(function () {
-        connected = true; diag.connTime = new Date(); diag.connCount++;
-        toast("연결됨: " + deviceName);
-        if ((ins && ins.running && !ins.paused) || (bl && bl.active)) startBoard();   // 점검·기준선 도중 재연결
-        render();
-      })
-      .catch(function (e) { diag.discs.push(hms() + " 연결 실패: " + (e && e.name) + " " + (e && e.message)); toast("연결 실패: " + (e && e.name ? e.name + " – " : "") + (e && e.message ? e.message : e)); render(); });
+      .then(afterConnect)
+      .catch(function (e) { connecting = false; diag.discs.push(hms() + " 연결 실패: " + (e && e.name) + " " + (e && e.message)); toast("연결 실패: " + (e && e.name ? e.name + " – " : "") + (e && e.message ? e.message : e)); render(); });
   }
   function disconnect() { if (SIM) { connected = false; render(); return; } if (device && device.gatt.connected) device.gatt.disconnect(); }
 
+  // BLE "가까운 기기" 계산은 모든 화면이 이 두 함수만 쓴다. 교사 몫은 늘어난 수에서 뺀다.
   function nearCount(scan) { if (!S().bleOn) return 0; return scan.ble.filter(function (b) { return b.rssi >= S().bleThr; }).length; }
+  function bleStats(near, base) { var d = near - base; return { delta: d, net: Math.max(0, d - S().teacher) }; }
+  function fmtDelta(n) { return (n >= 0 ? "+" : "") + n + "대"; }
   function onScan(scan) {
     lastScan = scan;
     if (bl && bl.active) baselineAdd(scan);
@@ -349,8 +2125,8 @@
   // =========================================================== 기준선
   var bl = null;
   function blOpen(roomId) {
-    if (!bl || bl.roomId !== roomId || bl.saved) bl = { roomId: roomId, target: S().baselineScans, scans: 0, wifi: {}, near: [], active: false, done: false, saved: false };
-    show("baseline");
+    if (!bl || bl.roomId !== roomId || bl.saved) bl = { roomId: roomId, target: S().baselineScans, scans: 0, wifi: {}, near: [], bleAll: 0, active: false, done: false, saved: false };
+    go("baseline");
   }
   function baselineAdd(scan) {
     bl.scans++;
@@ -358,25 +2134,28 @@
       var o = bl.wifi[w.bssid] || (bl.wifi[w.bssid] = { bssid: w.bssid, ssid: w.ssid, ch: w.ch, max: -200, n: 0 });
       o.n++; if (w.rssi > o.max) o.max = w.rssi; if (w.ssid) o.ssid = w.ssid;
     });
-    bl.near.push(nearCount(scan));
+    bl.near.push(nearCount(scan)); if (scan.ble.length > bl.bleAll) bl.bleAll = scan.ble.length;
     if (bl.scans >= bl.target) { bl.active = false; bl.done = true; toast("기준선 스캔을 모두 받았습니다. [저장]을 누르세요."); }
   }
+  function blAvg() { return bl.near.length ? Math.ceil(bl.near.reduce(function (a, b) { return a + b; }, 0) / bl.near.length) : 0; }
   function blSave() {
     var r = room(bl.roomId); if (!r || !bl.scans) return;
-    if (r.baseline && !confirmBox("이 교실의 기존 기준선을 새 것으로 바꿀까요?")) return;
-    var sum = bl.near.reduce(function (a, b) { return a + b; }, 0);
-    r.baseline = { at: Date.now(), scans: bl.scans, bleNear: Math.ceil(sum / bl.near.length), wifi: Object.keys(bl.wifi).map(function (k) { return bl.wifi[k]; }) };
-    bl.saved = true; bl.active = false; saveStore(); toast("기준선을 저장했습니다."); show("home");
+    var proceed = r.baseline ? askConfirm("기존 기준선을 바꿀까요?", r.name + " 교실의 기존 기준선을 새 것으로 바꿉니다.", "바꾸기", false) : Promise.resolve(true);
+    proceed.then(function (ok) {
+      if (!ok) return;
+      r.baseline = { at: Date.now(), scans: bl.scans, bleNear: blAvg(), wifi: Object.keys(bl.wifi).map(function (k) { return bl.wifi[k]; }) };
+      bl.saved = true; bl.active = false; saveStore(); toast("기준선을 저장했습니다."); go("home");
+    });
   }
 
   // =========================================================== 점검 (기준선과 비교)
   var ins = null, wakeLock = null;
   function inspectStart(roomId) {
-    var r = room(roomId); if (!r || !r.baseline) { toast("먼저 기준선을 만드세요."); return; }
+    var r = room(roomId); if (!r || !r.baseline) { toast("먼저 이 교실의 기준선을 만드세요."); return; }
     ins = { roomId: roomId, name: r.name, start: Date.now(), end: null, running: true, paused: false, scans: 0, items: {}, lastAt: null,
-      near: 0, delta: 0, bleRun: 0, bleRunMax: 0, bleMax: 0, open: {}, newCount: 0, goneCount: 0 };
+      near: 0, rawDelta: 0, net: 0, nearMax: 0, bleRun: 0, bleRunMax: 0, bleMax: 0, bleHist: [], bleItem: { status: "", memo: "" }, newCount: 0, goneCount: 0 };
     try { if (navigator.wakeLock) navigator.wakeLock.request("screen").then(function (w) { wakeLock = w; }, function () {}); } catch (e) {}
-    startBoard(); show("inspect");
+    startBoard(); go("inspect");
   }
   function judge(it) {
     var st = S(), strong = it.max >= st.thr, persist = it.run >= st.consec, why = [];
@@ -388,11 +2167,11 @@
     var lv = (strong && persist) ? "high" : (strong || persist) ? "caution" : "watch";
     return { level: lv, why: why };
   }
-  function bleJudge(ins2) {
-    var st = S(); if (ins2.bleMax <= 0) return "none";
-    var persist = ins2.bleRunMax >= st.consec;
-    if (persist && ins2.bleMax >= 3) return "high";
-    if (persist || ins2.bleMax >= 3) return "caution";
+  function bleJudge(x) {
+    if (x.bleMax <= 0) return "none";
+    var persist = x.bleRunMax >= S().consec;
+    if (persist && x.bleMax >= 3) return "high";
+    if (persist || x.bleMax >= 3) return "caution";
     return "watch";
   }
   function inspectAdd(scan) {
@@ -416,33 +2195,44 @@
       it.isNew = it.firstScan === ins.scans; if (it.isNew) ins.newCount++;
       if (!it.present) ins.goneCount++;
     });
-    ins.near = nearCount(scan); ins.delta = ins.near - r.baseline.bleNear - st.teacher;
-    if (ins.delta > 0) { ins.bleRun++; if (ins.bleRun > ins.bleRunMax) ins.bleRunMax = ins.bleRun; if (ins.delta > ins.bleMax) ins.bleMax = ins.delta; } else ins.bleRun = 0;
+    ins.near = nearCount(scan); var bs = bleStats(ins.near, r.baseline.bleNear);
+    ins.rawDelta = bs.delta; ins.net = bs.net; if (ins.near > ins.nearMax) ins.nearMax = ins.near;
+    ins.bleHist.push(ins.near); if (ins.bleHist.length > 20) ins.bleHist.shift();
+    if (bs.net > 0) { ins.bleRun++; if (ins.bleRun > ins.bleRunMax) ins.bleRunMax = ins.bleRun; if (bs.net > ins.bleMax) ins.bleMax = bs.net; } else ins.bleRun = 0;
   }
   function insList() {
     return Object.keys(ins.items).map(function (k) { var it = ins.items[k], j = judge(it); it.level = j.level; it.why = j.why; return it; })
-      .sort(function (a, b) { return LEVEL[b.level].r - LEVEL[a.level].r || (b.present - a.present) || b.max - a.max; });
+      .sort(function (a, b) { return LV[b.level].r - LV[a.level].r || (b.present - a.present) || b.max - a.max; });
   }
   function worst(list, bleLv) {
     var w = bleLv || "none";
-    list.forEach(function (it) { if (LEVEL[it.level].r > LEVEL[w].r) w = it.level; });
+    list.forEach(function (it) { if (LV[it.level].r > LV[w].r) w = it.level; });
     return w;
   }
   function inspectEnd() {
-    if (!ins.scans) { toast("스캔을 한 번도 받지 못해 기록하지 않고 끝냅니다."); finishIns(); show("inspect"); return; }
-    if (!confirmBox("점검을 끝내고 기록으로 저장할까요?")) return;
-    ins.end = Date.now();
-    var list = insList(), bleLv = bleJudge(ins), r = room(ins.roomId);
-    var items = list.map(function (it) { return { kind: "wifi", key: it.key, name: it.name, ch: it.ch, band: it.ch >= 36 ? "5" : "2.4", max: it.max, count: it.count,
-      run: it.run, level: it.level, why: it.why.join("; "), status: it.status, memo: it.memo }; });
-    if (ins.bleMax > 0) items.push({ kind: "ble", key: "BLE", name: "가까운 BLE 기기 평소보다 +" + ins.bleMax + "대", ch: "", band: "", max: "", count: ins.bleRunMax, run: ins.bleRunMax, level: bleLv,
-      why: "가까운(" + S().bleThr + "dBm 이상) 기기 최대 " + (r ? r.baseline.bleNear : "?") + "대 기준 +" + ins.bleMax + "대, 감독 교사 몫 " + S().teacher + "대 제외", status: "", memo: "" });
-    var rec = { id: uid(), roomId: ins.roomId, room: ins.name, start: ins.start, end: ins.end, scans: ins.scans, level: worst(list, bleLv), items: items, note: "",
-      cfg: { thr: S().thr, consec: S().consec, bleThr: S().bleThr, teacher: S().teacher, interval: S().interval } };
-    putRec(rec).then(function () { toast("점검 기록을 저장했습니다."); });
-    finishIns(); openRecord(rec.id);
+    if (!ins.scans) { toast("스캔을 한 번도 받지 못해 기록하지 않고 끝냅니다."); finishIns(); go("inspect"); return; }
+    askConfirm("점검을 끝낼까요?", ins.name + " 점검을 끝내고 이 아이폰에 기록으로 저장합니다.", "끝내고 저장", false).then(function (ok) {
+      if (!ok) return;
+      ins.end = Date.now();
+      var list = insList(), bleLv = bleJudge(ins), r = room(ins.roomId), baseNear = r ? r.baseline.bleNear : 0;
+      var items = list.map(function (it) { return { kind: "wifi", key: it.key, name: it.name, ch: it.ch, band: it.ch >= 36 ? "5" : "2.4", max: it.max, count: it.count,
+        run: it.run, level: it.level, why: it.why.join("; "), status: it.status, memo: it.memo }; });
+      if (ins.bleMax > 0) items.push({ kind: "ble", key: "BLE", name: "가까운 BLE 기기 평소보다 +" + ins.bleMax + "대", ch: "", band: "", max: "", count: ins.bleRunMax, run: ins.bleRunMax, level: bleLv,
+        why: "가까운(" + S().bleThr + "dBm 이상) 기기 평소 " + baseNear + "대 기준 +" + ins.bleMax + "대, 감독 교사 몫 " + S().teacher + "대 제외", status: ins.bleItem.status, memo: ins.bleItem.memo });
+      var rec = { id: uid(), roomId: ins.roomId, room: ins.name, start: ins.start, end: ins.end, scans: ins.scans, level: worst(list, bleLv), items: items, note: "",
+        ble: { base: baseNear, peak: ins.nearMax, net: ins.bleMax, teacher: S().teacher },
+        cfg: { thr: S().thr, consec: S().consec, bleThr: S().bleThr, teacher: S().teacher, interval: S().interval } };
+      putRec(rec).then(function () { toast("점검 기록을 저장했습니다."); });
+      finishIns(); recId = rec.id; expRecId = rec.id; go("summary");
+    });
   }
   function finishIns() { ins = null; if (wakeLock) { try { wakeLock.release(); } catch (e) {} wakeLock = null; } }
+  // 기록 한 건의 요약 수치(예전 v0.3.0 기록에는 ble 필드가 없어 항목에서 읽는다)
+  function recStats(r) {
+    var wifi = r.items.filter(function (i) { return i.kind !== "ble"; }), b = r.items.filter(function (i) { return i.kind === "ble"; })[0], net = 0;
+    if (r.ble) net = r.ble.net; else if (b) { var m = /\+(\d+)대/.exec(b.name || ""); net = m ? parseInt(m[1], 10) : 0; }
+    return { wifi: wifi.length, net: net, base: r.ble ? r.ble.base : null, peak: r.ble ? r.ble.peak : null };
+  }
 
   // =========================================================== 내보내기 (서버 전송 없음)
   var COLS = ["교실", "점검시작", "점검종료", "스캔수", "종류", "이름", "주소", "채널", "대역", "최대세기(dBm)", "출현횟수", "판정", "이유", "확인상태", "메모", "점검메모"];
@@ -454,290 +2244,474 @@
   }
   function buildCsv(list) {
     var rows = [COLS.map(function (c) { return cell(c); }).join(",")];
+    function put(a) { rows.push(a.map(function (v, i) { return cell(v, TEXTCOL.indexOf(i) >= 0); }).join(",")); }
     list.forEach(function (r) {
       var base = [r.room, fdt(r.start), fdt(r.end), r.scans];
-      if (!r.items.length) rows.push(base.concat(["없음", "달라진 신호 없음", "", "", "", "", "", "정상", "", "", "", r.note]).map(function (v, i) { return cell(v, TEXTCOL.indexOf(i) >= 0); }).join(","));
+      if (!r.items.length) put(base.concat(["없음", "달라진 신호 없음", "", "", "", "", "", "정상", "", "", "", r.note]));
       r.items.forEach(function (it) {
-        rows.push(base.concat([it.kind === "ble" ? "BLE" : "Wi-Fi", it.name || "(숨김)", it.kind === "ble" ? "" : it.key, it.ch, it.band, it.max, it.count, LEVEL[it.level].t, it.why, it.status, it.memo, r.note])
-          .map(function (v, i) { return cell(v, TEXTCOL.indexOf(i) >= 0); }).join(","));
+        put(base.concat([it.kind === "ble" ? "BLE" : "Wi-Fi", it.name || "(숨김)", it.kind === "ble" ? "" : it.key, it.ch, it.band, it.max, it.count, LV[it.level].t, it.why, it.status, it.memo, r.note]));
       });
     });
     return rows.join("\r\n") + "\r\n";
   }
-  function csvName(list) { var d = new Date(); return "점검기록_" + d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()) + "_" + p2(d.getHours()) + p2(d.getMinutes()) + ".csv"; }
-  function markExport() { store.lastExport = Date.now(); saveStore(); }
-  function doShare(list, out) {
-    var text = "﻿" + buildCsv(list), name = csvName(list), file;
-    try { file = new File([text], name, { type: "text/csv" }); } catch (e) { out("이 브라우저는 파일 만들기를 지원하지 않습니다. [복사]나 [파일 저장]을 쓰세요.", "warn"); return; }
-    if (!(navigator.share && navigator.canShare && navigator.canShare({ files: [file] }))) { out("이 브라우저에서는 파일 공유 시트를 쓸 수 없습니다. [CSV 복사] 또는 [파일 저장]을 쓰세요.", "warn"); return; }
-    navigator.share({ files: [file], title: name }).then(function () { markExport(); out("공유 시트로 내보냈습니다.", "ok"); render(); },
-      function (e) { if (e && e.name === "AbortError") out("공유를 취소했습니다.", "warn"); else out("공유에 실패했습니다(" + (e && e.name) + "). [CSV 복사] 또는 [파일 저장]을 쓰세요.", "warn"); });
+  function buildText(list) {
+    return list.map(function (r) {
+      var st = recStats(r), L = ["[시험장 무선 점검 요약 · 참고용]", "교실: " + r.room + " | " + fdt(r.start) + " ~ " + fdt(r.end) + " | 스캔 " + r.scans + "회",
+        "판정: " + LV[r.level].t + " | 새 Wi-Fi " + st.wifi + "건 | 가까운 BLE +" + st.net + "대(교사 몫 제외)"];
+      r.items.forEach(function (it) { L.push("- [" + LV[it.level].t + "] " + (it.name || "(숨김)") + (it.kind === "ble" ? "" : " " + it.key + " ch" + it.ch + " " + it.max + "dBm") + " " + it.count + "회" + (it.status ? " · " + it.status : "") + (it.memo ? " · " + it.memo : "")); });
+      if (r.note) L.push("메모: " + r.note);
+      L.push(NOTE_REF); return L.join("\n");
+    }).join("\n---\n");
   }
-  function doCopy(list, out) {
-    var text = buildCsv(list);
+  function exportFile(list, fmt) {
+    var d = new Date(), stamp = d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()) + "_" + p2(d.getHours()) + p2(d.getMinutes());
+    return fmt === "text" ? { name: "점검요약_" + stamp + ".txt", type: "text/plain", body: "﻿" + buildText(list), copy: buildText(list) }
+      : { name: "점검기록_" + stamp + ".csv", type: "text/csv", body: "﻿" + buildCsv(list), copy: buildCsv(list) };
+  }
+  function markExport() { store.lastExport = Date.now(); saveStore(); }
+  function doShare(list, fmt, out) {
+    var f = exportFile(list, fmt), file;
+    try { file = new File([f.body], f.name, { type: f.type }); } catch (e) { out("이 브라우저는 파일 만들기를 지원하지 않습니다. [복사]나 [파일 저장]을 쓰세요.", "warn"); return; }
+    if (!(navigator.share && navigator.canShare && navigator.canShare({ files: [file] }))) { out("이 브라우저에서는 파일 공유 시트를 쓸 수 없습니다. 아래 [복사] 또는 [파일 저장]을 쓰세요.", "warn"); return; }
+    navigator.share({ files: [file], title: f.name }).then(function () { markExport(); out("공유 시트로 내보냈습니다.", "ok"); },
+      function (e) { if (e && e.name === "AbortError") out("공유를 취소했습니다.", "warn"); else out("공유에 실패했습니다(" + (e && e.name) + "). 아래 [복사] 또는 [파일 저장]을 쓰세요.", "warn"); });
+  }
+  function doCopy(list, fmt, out) {
+    var text = exportFile(list, fmt).copy;
     function fallback() {
-      var ta = h("textarea", { value: text, readonly: true, style: "position:fixed;left:-9999px;top:0" }); document.body.appendChild(ta); ta.select();
+      var ta = document.createElement("textarea"); ta.value = text; ta.setAttribute("readonly", ""); ta.style.cssText = "position:fixed;left:-9999px;top:0"; document.body.appendChild(ta); ta.select();
       var ok = false; try { ok = document.execCommand("copy"); } catch (e) {} document.body.removeChild(ta);
-      if (ok) { markExport(); out("CSV를 복사했습니다. 메모·Numbers 등에 붙여 넣으세요.", "ok"); render(); } else out("복사에 실패했습니다. [파일 저장]을 쓰세요.", "bad");
+      if (ok) { markExport(); out("복사했습니다. 메모·Numbers 등에 붙여 넣으세요.", "ok"); } else out("복사에 실패했습니다. [파일 저장]을 쓰세요.", "bad");
     }
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { markExport(); out("CSV를 복사했습니다. 메모·Numbers 등에 붙여 넣으세요.", "ok"); render(); }, fallback);
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { markExport(); out("복사했습니다. 메모·Numbers 등에 붙여 넣으세요.", "ok"); }, fallback);
     else fallback();
   }
-  function doDownload(list, out) {
+  function doDownload(list, fmt, out) {
     try {
-      var blob = new Blob(["﻿" + buildCsv(list)], { type: "text/csv;charset=utf-8" }), url = URL.createObjectURL(blob);
-      var a = h("a", { href: url, download: csvName(list) }); document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      var f = exportFile(list, fmt), blob = new Blob([f.body], { type: f.type + ";charset=utf-8" }), url = URL.createObjectURL(blob);
+      var a = document.createElement("a"); a.href = url; a.download = f.name; document.body.appendChild(a); a.click(); document.body.removeChild(a);
       setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
-      markExport(); out("파일 저장을 요청했습니다. 저장 창이 안 뜨면 [CSV 복사]를 쓰세요.", "ok"); render();
-    } catch (e) { out("파일 저장에 실패했습니다. [CSV 복사]를 쓰세요.", "bad"); }
-  }
-  function exportCard(title, getList) {
-    var msg = h("div", { class: "note ok", hidden: true });
-    function out(t, c) { msg.hidden = false; msg.className = "note " + (c === "ok" ? "ok" : c === "bad" ? "bad" : ""); msg.textContent = t; }
-    function run(fn) { return function () { var l = getList(); if (!l.length) { out("내보낼 기록이 없습니다.", "warn"); return; } fn(l, out); }; }
-    return h("section", { class: "card" }, h("h2", { text: "내보내기 – " + title }),
-      h("div", { class: "row" },
-        h("button", { text: "공유 시트 열기", "data-act": "share", onclick: run(doShare) }),
-        h("button", { class: "sub", text: "CSV 복사", "data-act": "copy", onclick: run(doCopy) }),
-        h("button", { class: "sub", text: "CSV 파일 저장", "data-act": "download", onclick: run(doDownload) })),
-      h("p", { class: "muted", text: "서버로 보내지 않고 이 아이폰에서 직접 내보냅니다. 누를 때만 내보내며, 저장 위치는 점검자가 고릅니다. 한글이 깨지지 않는 UTF-8 CSV입니다." }), msg);
+      markExport(); out("파일 저장을 요청했습니다. 저장 창이 안 뜨면 [복사]를 쓰세요.", "ok");
+    } catch (e) { out("파일 저장에 실패했습니다. [복사]를 쓰세요.", "bad"); }
   }
 
-  // =========================================================== 화면
-  var view = "home", recId = null, recSel = {};
-  function tabOf(v) { return v === "baseline" ? "home" : v === "record" ? "records" : v; }
-  function show(v) { view = v; render(); window.scrollTo(0, 0); }
-  function openRecord(id) { recId = id; show("record"); }
+  // =========================================================== 화면 상태·이동
+  var view = "connect", prevView = "home", recId = null, expRecId = null, recSel = {};
+  var selSig = null;                       // 신호 상세: { kind:"wifi"|"ble", key }
+  var allFilter = "all", allSort = "new", allSearch = "";
+  var expScope = "current", expFmt = "csv", pendingRender = false;
+  var TAB_OF = { connect: "home", home: "home", baseline: "home", inspect: "inspect", detail: "inspect", "all-signals": "inspect", summary: "history", history: "history", export: "history", settings: "settings", help: "settings" };
+  function go(v) { if (v !== view) prevView = view; view = v; render(); var c = $("content"); window.scrollTo(0, 0); if (c) c.scrollTop = 0; }
+  function showHelp() { prevView = view === "help" ? prevView : view; view = "help"; render(); window.scrollTo(0, 0); }
+
+  // 입력 칸에 글자를 쓰는 중이면 화면 전체를 다시 그리지 않는다(iOS 키보드가 닫히는 것을 막는다). 끝나면(focusout) 한 번 그린다.
+  function typing() {
+    var a = document.activeElement;
+    if (!a || !$("screen").contains(a)) return false;
+    if (a.tagName === "TEXTAREA" || a.tagName === "SELECT") return true;
+    return a.tagName === "INPUT" && /^(text|search|number|tel|email|url)$/.test(a.type || "text");
+  }
+  document.addEventListener("focusout", function () { setTimeout(function () { if (pendingRender && !typing()) { pendingRender = false; render(); } }, 60); });
 
   function render() {
-    ["home", "baseline", "inspect", "records", "record", "settings"].forEach(function (v) { $("v-" + v).hidden = (v !== view); });
-    document.querySelectorAll(".tabs button").forEach(function (b) { b.setAttribute("aria-selected", b.dataset.tab === tabOf(view) ? "true" : "false"); });
-    var badge = $("tab-badge"), nn = ins ? insList().filter(function (it) { return !it.status && (it.level === "high" || it.level === "caution"); }).length : 0;
-    badge.hidden = !nn; badge.textContent = nn;
-    renderBanner();
-    var fn = { home: rHome, baseline: rBaseline, inspect: rInspect, records: rRecords, record: rRecord, settings: rSettings }[view];
-    if (view === "record" && document.activeElement && document.activeElement.closest && document.activeElement.closest("#v-record") && /INPUT|TEXTAREA/.test(document.activeElement.tagName)) { renderDiag(); return; }
-    fn(); renderDiag();
+    renderChrome();
+    if (typing()) { pendingRender = true; return; }
+    pendingRender = false;
+    var fn = { connect: rConnect, home: rHome, baseline: rBaseline, inspect: rInspect, detail: rDetail, "all-signals": rAll, summary: rSummary, history: rHistory, export: rExport, settings: rSettings, help: rHelp }[view];
+    $("screen").innerHTML = fn();
+    afterRender();
   }
-  function fill(id, kids) { var el = $(id); el.textContent = ""; add(el, kids); }
-  function renderBanner() {
+  function renderChrome() {
+    document.querySelectorAll(".bottom-tab").forEach(function (b) { b.setAttribute("aria-selected", b.dataset.tab === TAB_OF[view] ? "true" : "false"); });
+    var nn = ins ? insList().filter(function (it) { return !it.status && (it.level === "high" || it.level === "caution"); }).length : 0;
+    var badge = $("inspectTabBadge"); badge.hidden = !nn; badge.textContent = nn; badge.setAttribute("aria-label", "확인 안 한 높음·주의 신호 " + nn + "건");
+    $("topBar").innerHTML = topBar();
     var kids = [];
-    if (!SIM && !navigator.bluetooth) kids.push(h("div", { class: "note bad", text: "이 브라우저는 블루투스를 쓸 수 없습니다. Bluefy 앱에서 https 주소로 여세요." }));
-    if (!connected && ((ins && ins.running) || (bl && bl.active))) kids.push(h("div", { class: "note bad" }, "보드 연결이 끊겨 스캔을 못 받고 있습니다. ", h("button", { class: "sm", text: "보드 연결", onclick: connect })));
-    if (ins && ins.running && ins.paused) kids.push(h("div", { class: "note", text: "점검이 일시정지 중입니다. 새 스캔은 반영되지 않습니다." }));
-    if (!lsOk) kids.push(h("div", { class: "note bad", text: "이 브라우저는 설정 저장(localStorage)을 막고 있습니다. 교실·기준선이 저장되지 않을 수 있습니다." }));
-    if (memOnly) kids.push(h("div", { class: "note bad", text: "기록 저장소(IndexedDB)를 쓸 수 없습니다. 기록은 이 화면을 닫으면 사라지니 바로 내보내세요." }));
-    fill("banner", kids);
+    if (!SIM && !navigator.bluetooth) kids.push('<div class="callout callout-danger" role="alert"><span aria-hidden="true">⚠️</span><div><strong>이 브라우저는 블루투스를 쓸 수 없습니다</strong><p>Bluefy 앱에서 https 주소로 여세요.</p></div></div>');
+    if (!connected && ((ins && ins.running) || (bl && bl.active))) kids.push('<div class="callout callout-danger" role="alert"><span aria-hidden="true">⚠️</span><div><strong>보드 연결이 끊겨 스캔을 못 받고 있습니다</strong><p><button type="button" class="btn btn-outline btn-compact" data-action="connect-board">보드 연결</button></p></div></div>');
+    if (ins && ins.running && ins.paused) kids.push('<div class="callout callout-warn"><span aria-hidden="true">⏸</span><div><strong>점검 일시정지 중</strong><p>새 스캔은 반영되지 않습니다. 점검 화면에서 [재개]를 누르세요.</p></div></div>');
+    if (!lsOk) kids.push('<div class="callout callout-danger" role="alert"><span aria-hidden="true">⚠️</span><div><strong>설정 저장(localStorage)이 막혀 있습니다</strong><p>교실·기준선이 저장되지 않을 수 있습니다.</p></div></div>');
+    if (memOnly) kids.push('<div class="callout callout-danger" role="alert"><span aria-hidden="true">⚠️</span><div><strong>기록 저장소(IndexedDB)를 쓸 수 없습니다</strong><p>기록은 이 화면을 닫으면 사라지니 바로 내보내세요.</p></div></div>');
+    $("banner").innerHTML = kids.join("");
   }
-
-  function connCard() {
-    var scanInfo = lastScan ? "마지막 완료 스캔 " + hms(new Date(lastScan.at)) + " · Wi-Fi " + lastScan.wifi.length + " (2.4GHz " +
-      lastScan.wifi.filter(function (w) { return w.ch < 36; }).length + " / 5GHz " + lastScan.wifi.filter(function (w) { return w.ch >= 36; }).length + ") · BLE " + lastScan.ble.length : "아직 완료된 스캔 없음";
-    return h("section", { class: "card" }, h("div", { class: "row sp" }, h("h2", { text: "보드 연결" }), connected ? pill("ok", "연결됨") : pill("warn", "연결 안 됨")),
-      h("p", { class: "muted", text: connected ? (deviceName + (hello !== "-" ? " · " + hello : "")) : "보드 전원을 켜고 [보드 연결]을 누르세요. 점검 중에는 화면을 켜 두고 Bluefy를 앞에 두세요." }),
-      h("div", { class: "row" },
-        h("button", { id: "btn-conn", text: "보드 연결", disabled: connected || (!SIM && !navigator.bluetooth), onclick: connect }),
-        h("button", { class: "sub", text: "지금 스캔", disabled: !connected, onclick: function () { diag.scanSentAt = new Date(); send("SCAN"); toast("스캔 요청을 보냈습니다."); } }),
-        h("button", { class: "sub", text: "연결 끊기", disabled: !connected, onclick: disconnect })),
-      h("p", { class: "muted", id: "scaninfo", text: scanInfo + (scanStartAt ? " · 스캔 중…" : "") }));
+  function connChip() {
+    var cls = connected ? "" : connecting ? "is-warn" : "is-off", lab = connected ? "연결됨" : connecting ? "연결 중" : "안 됨";
+    return '<button type="button" class="conn-chip ' + cls + '" data-nav="connect" aria-label="보드 연결 화면 열기, 현재 ' + lab + '"><span class="conn-dot" aria-hidden="true"></span><span>' + lab + '</span></button>';
   }
-
-  function rHome() {
-    var kids = [h("p", { class: "muted", text: "마지막으로 내보낸 시각: " + (store.lastExport ? fdt(store.lastExport) : "아직 없음") + " (기록은 점검이 끝나면 바로 내보내세요)" }), connCard()];
-    var add1 = h("input", { id: "new-room", placeholder: "새 교실 이름 (예: 3-1)", maxlength: "20", "aria-label": "새 교실 이름" });
-    function addRoom() {
-      var n = add1.value.trim(); if (!n) { toast("교실 이름을 입력하세요."); return; }
-      if (store.rooms.some(function (r) { return r.name === n; })) { toast("같은 이름의 교실이 있습니다."); return; }
-      var r = { id: uid(), name: n, baseline: null }; store.rooms.push(r); store.sel = r.id; saveStore(); render();
+  function topBar() {
+    var r = activeRoom();
+    var subs = {
+      connect: ["1. 보드 연결", "home", "홈"], baseline: ["3. 기준선 만들기" + (r ? " (" + esc(r.name) + ")" : ""), "home", "홈"],
+      detail: ["5. 신호 상세", prevView === "all-signals" ? "all-signals" : "inspect", "뒤로"], "all-signals": ["6. 전체 신호 목록", "inspect", "점검"],
+      summary: ["7. 점검 결과 요약", prevView === "history" ? "history" : "history", "기록"], export: ["9. 내보내기", prevView === "history" ? "history" : "summary", "뒤로"],
+      help: ["11. 도움말 · 한계", prevView && prevView !== "help" ? prevView : "home", "닫기"]
+    };
+    if (subs[view]) {
+      var s = subs[view];
+      return '<div style="display:flex; align-items:center; gap:8px; min-width:0;"><button type="button" class="subnav-back-btn" data-nav="' + s[1] + '">' + (view === "help" ? "✕ 닫기" : "← " + s[2]) + '</button><span class="app-brand-title">' + s[0] + '</span></div>' + connChip();
     }
-    kids.push(h("section", { class: "card" }, h("h2", { text: "교실" }),
-      h("div", { class: "row" }, h("div", { style: "flex:1 1 160px" }, add1), h("button", { id: "btn-addroom", text: "교실 추가", onclick: addRoom })),
-      store.rooms.length ? null : h("p", { class: "muted", text: "교실을 추가한 뒤 빈 교실에서 [기준선 만들기]를 하세요." })));
-    store.rooms.forEach(function (r) {
-      var last = sortedRecs().filter(function (x) { return x.roomId === r.id; })[0], isSel = store.sel === r.id;
-      kids.push(h("div", { class: "card" + (isSel ? " sel" : ""), "data-room": r.name },
-        h("div", { class: "row sp" }, h("h2", { style: "margin:0", text: r.name }), isSel ? pill("b24", "선택됨") : h("button", { class: "sub sm", text: "선택", onclick: function () { store.sel = r.id; saveStore(); render(); } })),
-        h("p", { class: "muted", text: r.baseline ? "기준선 있음 · " + fdt(r.baseline.at) + " · Wi-Fi " + r.baseline.wifi.length + "개 · 평소 가까운 BLE " + r.baseline.bleNear + "대 (" + r.baseline.scans + "회 합침)" : "기준선 없음" }),
-        last ? h("p", { class: "muted" }, "최근 점검 ", fdt(last.start), " ", pill(LEVEL[last.level].c, LEVEL[last.level].t), " 달라진 신호 " + last.items.length + "건") : null,
-        h("div", { class: "row" },
-          h("button", { class: "sub", text: "기준선 만들기", "data-act": "bl", onclick: function () { store.sel = r.id; saveStore(); blOpen(r.id); } }),
-          h("button", { text: "점검 시작", "data-act": "go", disabled: !r.baseline, onclick: function () { store.sel = r.id; saveStore(); if (ins && ins.roomId !== r.id) { toast("진행 중인 점검을 먼저 끝내세요."); show("inspect"); } else if (!ins) inspectStart(r.id); else show("inspect"); } }),
-          r.baseline ? h("button", { class: "danger sm", text: "기준선 삭제", onclick: function () { if (confirmBox(r.name + " 기준선을 삭제할까요?")) { r.baseline = null; saveStore(); render(); } } }) : null,
-          h("button", { class: "danger sm", text: "교실 삭제", onclick: function () { if (confirmBox(r.name + " 교실을 삭제할까요? (이 교실의 점검 기록은 남습니다)")) { store.rooms = store.rooms.filter(function (x) { return x !== r; }); if (store.sel === r.id) store.sel = null; saveStore(); render(); } } }))));
-    });
-    if (SIM) kids.push(simCard());
-    fill("v-home", kids);
-    var inp = $("new-room"); if (inp) inp.onkeydown = function (e) { if (e.key === "Enter") addRoom(); };
+    return '<div class="app-brand"><span class="app-brand-title">' + (r ? esc(r.name) + " · 순회 점검" : "시험장 신호 점검") + '</span><span class="app-brand-sub">ESP32-C5 · 데이터는 이 아이폰에만 저장</span></div>' +
+      '<div class="topbar-right">' + connChip() + '<button type="button" class="icon-circle-btn" data-nav="help" aria-label="도움말과 한계 열기">?</button></div>';
+  }
+  function afterRender() { renderDiag(); }
+
+  // =========================================================== 1. 연결
+  function rConnect() {
+    var st = connected ? "connected" : connecting ? "connecting" : "disconnected", hasBle = SIM || !!navigator.bluetooth;
+    var pillH = st === "connected" ? '<span class="status-pill status-ok">' + statusIconSvg("ok") + ' 연결됨</span>' : st === "connecting" ? '<span class="status-pill status-warn">' + statusIconSvg("warn") + ' 연결 중</span>' : '<span class="status-pill status-danger">' + statusIconSvg("danger") + ' 안 됨</span>';
+    return (hasBle
+      ? '<div class="callout callout-ok"><span aria-hidden="true">✓</span><div><strong>Bluefy 브라우저 확인됨</strong><p>Web Bluetooth 연결 준비가 완료되었습니다.</p></div></div>'
+      : '<div class="callout callout-danger" role="alert"><span aria-hidden="true">⚠️</span><div><strong>Bluefy 브라우저가 아닙니다 (경고)</strong><p>아이폰 Safari·Chrome은 Web Bluetooth를 지원하지 않습니다. 앱스토어에서 <strong>Bluefy</strong>를 열어 이 주소로 접속하세요.</p></div></div>') +
+      '<div class="callout callout-watch"><span aria-hidden="true">🌐</span><div><strong>인터넷 연결 상태로 페이지를 여세요</strong><p>Bluefy는 오프라인 저장을 지원하지 않습니다. <strong>페이지는 인터넷으로 열고, 점검 데이터는 이 아이폰에만 저장</strong>됩니다.</p></div></div>' +
+      '<div class="board-hero ' + (st === "connected" ? "" : st === "connecting" ? "is-warn" : "is-off") + '"><div class="card-row"><div><div class="muted">센서 보드 이름</div><div class="board-name">' + esc(st === "disconnected" ? "연결된 보드 없음" : (deviceName || "ExamSensor-C5")) + '</div></div>' + pillH + '</div>' +
+      '<div class="spec-grid"><div class="spec-box"><div class="spec-k">연결 상태</div><div class="spec-v">' + (st === "connected" ? "BLE 수신 정상" : st === "connecting" ? "기기 찾는 중..." : "연결 안 됨") + '</div></div>' +
+      '<div class="spec-box"><div class="spec-k">지원 대역</div><div class="spec-v">Wi-Fi 2.4·5GHz + BLE</div></div>' +
+      '<div class="spec-box"><div class="spec-k">보드 정보 (HELLO)</div><div class="spec-v">' + (connected && hello !== "-" ? esc(hello) : "연결 후 표시") + '</div></div>' +
+      '<div class="spec-box"><div class="spec-k">데이터 전송 경로</div><div class="spec-v">BLE 직접 (서버 없음)</div></div></div>' +
+      '<div class="btn-grid-2"><button type="button" class="btn btn-primary" id="btn-conn" data-action="connect-board"' + (connected || connecting || !hasBle ? " disabled" : "") + '>' + (st === "connecting" ? "연결 중..." : "보드 연결") + '</button>' +
+      '<button type="button" class="btn btn-outline" data-action="disconnect-board"' + (connected ? "" : " disabled") + '>연결 끊기</button></div>' +
+      (connected ? '<button type="button" class="btn btn-ok btn-block" data-nav="home">홈(교실 선택)으로 이동 →</button>' : '') +
+      (connected ? '<button type="button" class="btn btn-outline btn-block" data-action="scan-now">지금 스캔</button>' + scanLine() : '') + '</div>' +
+      '<div class="card"><h4 class="card-title">보드 전원 · 배터리 안내</h4><ol class="step-list">' +
+      '<li class="step-item"><span class="step-num">1</span><span>ESP32-C5 보드에 <strong>USB 보조배터리</strong>를 연결하고 전원 LED를 확인하세요.</span></li>' +
+      '<li class="step-item"><span class="step-num">2</span><span>점검 중 아이폰 화면을 끄거나 Bluefy를 뒤로 보내면 연결이 끊깁니다. <strong>자동 잠금을 "안 함"</strong>으로 두세요.</span></li>' +
+      '<li class="step-item"><span class="step-num">3</span><span>기기 목록에서 <strong>ExamSensor-…</strong> 보드를 고른 뒤 교실을 선택해 순회 점검합니다.</span></li></ol>' +
+      '<button type="button" class="btn btn-subtle btn-block" data-nav="help">도움말 · 탐지 한계 보기</button></div>';
+  }
+  function scanLine() {
+    return '<p class="muted" id="scan-line">' + (lastScan ? "마지막 완료 스캔 " + hms(new Date(lastScan.at)) + " · Wi-Fi " + lastScan.wifi.length + " (2.4GHz " + lastScan.wifi.filter(function (w) { return w.ch < 36; }).length + " / 5GHz " + lastScan.wifi.filter(function (w) { return w.ch >= 36; }).length + ") · BLE " + lastScan.ble.length : "아직 완료된 스캔 없음") + (scanStartAt ? " · 스캔 중…" : "") + '</p>';
   }
 
+  // =========================================================== 2. 홈
+  function baseSummary(r) {
+    var b = r.baseline; if (!b) return "아직 이 교실의 기준선이 없습니다. 빈 교실에서 기준선을 먼저 만드세요.";
+    var g5 = b.wifi.filter(function (w) { return w.ch >= 36; }).length;
+    return "저장 기준선(" + b.scans + "회 합침): Wi-Fi " + b.wifi.length + "개(5G " + g5 + ") · 가까운 BLE " + b.bleNear + "대";
+  }
+  function rHome() {
+    var act = activeRoom(), ready = store.rooms.filter(function (r) { return r.baseline; }).length;
+    var cards = store.rooms.map(function (r) {
+      var sel = r.id === store.sel, last = sortedRecs().filter(function (x) { return x.roomId === r.id; })[0], st = last ? recStats(last) : null;
+      return '<li><button type="button" class="room-card" data-select-room="' + esc(r.id) + '" aria-pressed="' + sel + '"><div class="room-card-top"><span class="room-title">' + (sel ? "● " : "") + esc(r.name) + '</span>' +
+        (r.baseline ? '<span class="status-pill status-ok">기준선 있음 · ' + hm(r.baseline.at) + '</span>' : '<span class="status-pill status-warn">기준선 없음</span>') + '</div>' +
+        '<div class="room-meta-line"><div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">' + (last
+          ? '<span class="status-pill ' + LV[last.level].cls + '" style="padding:2px 7px; font-size:11px;">' + icon(last.level) + " " + LV[last.level].t + '</span><span>' + esc(hm(last.start)) + " · 새 Wi-Fi " + st.wifi + "건 · BLE +" + st.net + "대</span>"
+          : '<span class="muted">최근 점검 기록 없음</span>') + '</div></div></button></li>';
+    }).join("");
+    return '<div class="screen-heading"><h3>2. 홈 (교실 선택)</h3><button type="button" class="btn btn-outline btn-compact" id="btn-addroom" data-action="open-add-room">+ 새 교실 추가</button></div>' +
+      '<p class="muted" id="last-export">마지막으로 내보낸 시각: ' + (store.lastExport ? fdt(store.lastExport) : "아직 없음") + ' (점검이 끝나면 바로 내보내세요)</p>' +
+      (act ? '<div class="card" style="border-color: var(--brand); border-width: 1.5px;"><div class="card-row"><div><div class="muted">현재 선택한 순회 교실</div><div style="font-size:19px; font-weight:900; margin-top:1px;">' + esc(act.name) + '</div></div>' +
+        '<span class="status-pill ' + (act.baseline ? "status-ok" : "status-warn") + '">' + (act.baseline ? "기준선 " + hm(act.baseline.at) : "기준선 필요") + '</span></div>' +
+        '<div class="muted">' + esc(baseSummary(act)) + '</div>' +
+        (act.baseline ? "" : '<div class="callout callout-warn" role="alert"><span aria-hidden="true">⚠️</span><div><strong>' + esc(act.name) + ' 교실의 기준선이 없습니다</strong><p>빈 교실에서 기준선을 만들어야 점검할 수 있습니다.</p></div></div>') +
+        '<div class="btn-grid-2"><button type="button" class="btn btn-outline" data-action="make-baseline">기준선 만들기</button><button type="button" class="btn btn-primary" data-action="start-inspect"' + (act.baseline ? "" : " disabled") + '>점검 시작 →</button></div></div>'
+        : '<div class="card"><strong>교실을 추가하세요</strong><span class="muted">[+ 새 교실 추가]로 교실을 만들고, 빈 교실에서 기준선을 저장한 뒤 점검합니다.</span></div>') +
+      '<div class="section-label"><span>순회 교실 목록 (기준선 ' + ready + '/' + store.rooms.length + ')</span></div><ul class="room-grid" role="list">' + cards + '</ul>' +
+      '<div class="callout callout-ok"><span aria-hidden="true">🔒</span><div><strong>페이지는 인터넷으로 열고, 점검 데이터는 이 아이폰에만 저장</strong><p>교실별 기준선과 순회 점검 기록은 서버로 보내지 않습니다.</p></div></div>' + (SIM ? simCard() : "");
+  }
+
+  // =========================================================== 3. 기준선 만들기
   function rBaseline() {
-    var r = bl && room(bl.roomId); if (!r) { show("home"); return; }
-    var pct = Math.min(100, Math.round(bl.scans / bl.target * 100)), wn = Object.keys(bl.wifi).length;
-    var avg = bl.near.length ? Math.ceil(bl.near.reduce(function (a, b) { return a + b; }, 0) / bl.near.length) : 0;
-    fill("v-baseline", [
-      h("div", { class: "row sp" }, h("h2", { text: "기준선 만들기 – " + r.name }), h("button", { class: "sub sm", text: "← 홈", onclick: function () { show("home"); } })),
-      h("div", { class: "note", text: "빈 교실에서만 하세요. 휴대폰 핫스팟이 켜져 있으면 그것도 평소 신호로 배웁니다. 보드는 점검할 때와 같은 자리에 두세요." }),
-      h("section", { class: "card" },
-        h("p", {}, h("b", { text: bl.scans + " / " + bl.target + "회" }), " 스캔 합침 (설정에서 횟수 변경 가능, 한 번이라도 잡힌 Wi-Fi를 모두 넣습니다)"),
-        h("div", { class: "bar", role: "progressbar", "aria-valuenow": pct, "aria-valuemin": 0, "aria-valuemax": 100 }, h("i", { style: "width:" + pct + "%" })),
-        h("div", { class: "counts", style: "margin-top:10px" }, h("div", { class: "b24" }, h("b", { text: wn }), "잡힌 Wi-Fi"), h("div", { class: "ble" }, h("b", { text: avg }), "가까운 BLE(평소)")),
-        h("p", { class: "muted", text: bl.active ? "스캔 받는 중… 약 " + dur((bl.target - bl.scans) * S().interval * 1000) + " 남음" : bl.done ? "다 받았습니다. 저장하세요." : bl.scans ? "중지됨. 지금까지 받은 " + bl.scans + "회로 저장할 수도 있습니다." : "[시작]을 누르면 보드 스캔을 받기 시작합니다." }),
-        h("div", { class: "row" },
-          h("button", { text: bl.scans ? "이어서 시작" : "시작", "data-act": "bl-start", disabled: bl.active || !connected || bl.done, onclick: function () { bl.active = true; startBoard(); render(); } }),
-          h("button", { class: "sub", text: "중지", disabled: !bl.active, onclick: function () { bl.active = false; render(); } }),
-          h("button", { text: "저장", "data-act": "bl-save", disabled: !bl.scans, onclick: blSave }),
-          h("button", { class: "danger", text: "취소", onclick: function () { bl = null; show("home"); } })),
-        connected ? null : h("p", { class: "muted", text: "먼저 홈에서 보드를 연결하세요." }))
-    ]);
+    var r = bl && room(bl.roomId); if (!r) { return '<div class="card"><strong>교실을 먼저 고르세요</strong><button type="button" class="btn btn-primary" data-nav="home">홈으로</button></div>'; }
+    var done = bl.done, w = Object.keys(bl.wifi).map(function (k) { return bl.wifi[k]; }), w5 = w.filter(function (x) { return x.ch >= 36; }).length, w24 = w.length - w5;
+    var top = w.slice().sort(function (a, b) { return b.max - a.max; }).slice(0, 3);
+    return '<div class="callout callout-warn" role="note"><span aria-hidden="true">⚠️</span><div><strong>빈 교실에서만 기준선을 만드세요</strong><p>휴대폰 핫스팟·이어폰이 켜져 있으면 그것도 평소 신호로 배웁니다. 보드는 점검할 때와 같은 자리에 두세요.</p></div></div>' +
+      '<div class="card" style="border-color:' + (done ? "var(--ok-border)" : "var(--brand)") + '; border-width:2px;"><div class="card-row"><div><div class="muted">대상 교실 · ' + bl.target + '회 누적 스캔</div><div style="font-size:19px; font-weight:900;">' + esc(r.name) + '</div></div>' +
+      '<span class="status-pill ' + (done ? "status-ok" : bl.active ? "status-watch" : "status-neutral") + '">' + (done ? statusIconSvg("ok") + " 완료" : bl.active ? "스캔 중" : bl.scans + "/" + bl.target + "회") + '</span></div>' +
+      '<div style="display:flex; flex-direction:column; gap:6px;"><div class="card-row"><strong style="font-size:14px;">진행: ' + bl.scans + ' / ' + bl.target + '회 누적</strong><span class="mono" style="font-size:13px; font-weight:800; color:var(--brand);">' + (done ? "남은 시간 0초" : "남은 시간 약 " + Math.max(0, (bl.target - bl.scans) * S().interval) + "초") + '</span></div>' +
+      '<progress class="c5-progress ' + (done ? "is-ok" : "") + '" max="' + bl.target + '" value="' + bl.scans + '" aria-label="기준선 누적 스캔 진행률"></progress><span class="muted">약한 교실 주변 신호도 놓치지 않도록 여러 번의 스캔 결과를 합칩니다(한 번이라도 잡힌 Wi-Fi를 모두 넣습니다).</span></div>' +
+      '<div class="big-stat-grid"><div class="big-stat"><div class="big-stat-label">누적 잡힌 Wi-Fi</div><div class="big-stat-num">' + w.length + '<small> 개</small></div><div class="big-stat-sub">2.4GHz ' + w24 + ' · 5GHz ' + w5 + '</div></div>' +
+      '<div class="big-stat"><div class="big-stat-label">가까운 BLE (' + S().bleThr + 'dBm↑)</div><div class="big-stat-num">' + blAvg() + '<small> 대</small></div><div class="big-stat-sub">전체 감지 BLE ' + bl.bleAll + '대</div></div></div>' +
+      '<div class="btn-grid-2"><button type="button" class="btn btn-primary" data-action="baseline-start"' + (bl.active || !connected || done ? " disabled" : "") + '>' + (bl.scans > 0 && bl.scans < bl.target ? "계속 시작" : "시작") + '</button>' +
+      '<button type="button" class="btn btn-warn-outline" data-action="baseline-stop"' + (bl.active ? "" : " disabled") + '>중지</button></div>' +
+      '<div class="btn-grid-2"><button type="button" class="btn btn-ok" data-action="baseline-save"' + (bl.scans ? "" : " disabled") + '>저장 (' + esc(r.name) + ')</button><button type="button" class="btn btn-outline" data-action="baseline-cancel">취소</button></div>' +
+      (connected ? "" : '<p class="muted">먼저 보드를 연결하세요. <button type="button" class="btn btn-subtle btn-compact" data-nav="connect">연결 화면</button></p>') + '</div>' +
+      '<div class="card"><div class="card-row"><h4 class="card-title">기준선에 포함된 대표 신호</h4><span class="muted">Wi-Fi ' + w.length + '건</span></div>' +
+      (top.length ? '<ul class="signal-list" role="list">' + top.map(function (x) {
+        var b = bandOf(x.ch); return '<li class="sig-card is-baseline"><div class="sig-head"><div class="sig-tags"><span class="tag ' + bandCls(b) + '">' + b + ' · CH ' + x.ch + '</span><span class="tag tag-base">기준선</span></div><span class="rssi-val mono">' + x.max + ' dBm</span></div>' +
+          '<div class="sig-name">' + esc(x.ssid || "(숨김 이름)") + '</div><div class="sig-meta"><span class="mono">' + esc(maskAddr(x.bssid)) + '</span><span>' + x.n + '/' + bl.scans + '회 누적</span></div></li>'; }).join("") + '</ul>' : '<span class="muted">[시작]을 누르면 잡힌 신호가 여기에 보입니다.</span>') + '</div>';
   }
 
-  function itemCard(it, onStatus) {
-    var gone = it.present === false, lv = LEVEL[it.level], open = ins && ins.open[it.key];
-    var detail = open ? h("div", { class: "muted" },
-      h("div", { class: "mono", text: "BSSID " + it.key }), h("div", { text: "처음 " + hms(new Date(it.first)) + " · 마지막 " + hms(new Date(it.last)) + " · 연속 " + it.consec + "회 (최대 " + it.run + "회)" }),
-      h("div", { text: "세기 추이(dBm): " + it.hist.join(", ") }),
-      h("div", { class: "row", style: "margin-top:6px" },
-        h("button", { class: "sub sm", text: "이 신호를 기준선에 추가", onclick: function () { addToBaseline(it); } }))) : null;
-    return h("div", { class: "item " + it.level + (gone ? " gone" : ""), "data-key": it.key },
-      h("div", { class: "top" }, pill(lv.c, lv.t), h("span", { class: "nm", text: it.name || "(숨김 이름)" }),
-        it.isNew ? pill("warn", "새로 생김") : null, gone ? pill("b24", "사라짐") : null),
-      h("div", { class: "muted" }, pill(it.ch >= 36 ? "b5" : "b24", it.ch >= 36 ? "5GHz" : "2.4GHz"), " ch" + it.ch + " · 지금 " + (gone ? "-" : it.rssi) + " / 최대 " + it.max + "dBm · " + it.count + "회 · ", h("span", { class: "mono", text: it.key.slice(-8) })),
-      h("div", { class: "muted", text: "이유: " + (it.why.join(", ") || "-") + " (참고)" }), detail,
-      h("div", { class: "row", style: "margin-top:6px" },
-        STATUS.map(function (s) { return h("button", { class: "sm " + (it.status === s ? "on" : "sub"), text: s, onclick: function () { it.status = it.status === s ? "" : s; render(); } }); }),
-        h("button", { class: "sub sm", text: open ? "접기" : "자세히", onclick: function () { ins.open[it.key] = !ins.open[it.key]; render(); } })));
+  // =========================================================== 4. 점검 중
+  function verdict(lv, nWifi, bleNet) {
+    var desc = { high: "기준선에 없는 신호가 문턱 이상으로 세고 연속 출현했거나, 가까운 BLE가 평소보다 크게 늘었습니다.", caution: "문턱 이상이거나 연속 출현한 신호, 또는 가까운 BLE 증가가 있습니다. 지속 출현을 관찰하세요.",
+      watch: "기준선에 없는 약한 신호가 잡혔습니다. 한두 번 더 지켜보세요.", none: "2.4GHz·5GHz Wi-Fi와 가까운 BLE 기기 수 모두 기준선 범위 안입니다." };
+    return { text: LV[lv].t, head: lv === "none" ? "새로 나타난 신호 없음" : "새 Wi-Fi " + nWifi + "건 · 가까운 BLE +" + bleNet + "대", desc: desc[lv] + " (참고용 · 최종 판단은 감독관)", cls: lv === "high" ? "" : lv === "none" ? "is-ok" : "is-warn" };
   }
-  function addToBaseline(it) {
-    var r = room(ins.roomId); if (!r) return;
-    r.baseline.wifi.push({ bssid: it.key, ssid: it.name, ch: it.ch, max: it.max, n: it.count }); delete ins.items[it.key]; saveStore(); toast("기준선에 추가했습니다."); render();
+  function sigCardHtml(it) {
+    var lm = LV[it.level], rm = rssiMeta(it.rssi || it.max), b = bandOf(it.ch), gone = it.present === false;
+    return '<li><button type="button" class="sig-card sig-card-btn ' + lm.card + '" data-open-signal="wifi|' + esc(it.key) + '"' + (gone ? ' style="opacity:.75"' : "") + '><div class="sig-head"><div class="sig-tags"><span class="status-pill ' + lm.cls + '" style="padding:2px 8px; font-size:11.5px;">' + icon(it.level) + " " + lm.t + '</span>' +
+      '<span class="tag ' + bandCls(b) + '">' + b + ' · CH ' + it.ch + '</span>' + (it.isNew ? '<span class="tag tag-new">새로 생김</span>' : "") + (gone ? '<span class="status-pill status-neutral" style="padding:1px 7px; font-size:11px;">사라짐</span>' : "") +
+      (it.status ? '<span class="status-pill ' + (it.status === "오탐" ? "status-neutral" : "status-ok") + '" style="padding:1px 7px; font-size:11px;">' + it.status + '</span>' : "") + '</div><span class="muted" style="font-weight:800;">연속 ' + it.run + '회 ›</span></div>' +
+      '<div class="sig-name"><span>' + esc(it.name || "(숨김 이름)") + '</span></div><div class="sig-reason">' + esc(it.why.join(" · ") || "-") + ' (참고)</div>' +
+      '<div class="rssi-row"><div class="rssi-meter" aria-hidden="true"><div class="rssi-fill ' + lm.bar + '" style="width:' + rm.pct + '%"></div></div><span class="rssi-val"><span class="mono">' + (gone ? "-" : it.rssi) + ' / 최대 ' + it.max + ' dBm</span> · ' + rm.label + '</span></div>' +
+      '<div class="sig-meta"><span class="mono">' + esc(maskAddr(it.key)) + '</span><span>탭하여 상세·조치</span></div></button></li>';
   }
-
+  function bleCardHtml(bleLv) {
+    var lm = LV[bleLv];
+    return '<li><button type="button" class="sig-card sig-card-btn ' + lm.card + '" data-open-signal="ble|BLE"><div class="sig-head"><div class="sig-tags"><span class="status-pill ' + lm.cls + '" style="padding:2px 8px; font-size:11.5px;">' + icon(bleLv) + " " + lm.t + '</span><span class="tag tag-ble">BLE</span>' +
+      (ins.bleItem.status ? '<span class="status-pill ' + (ins.bleItem.status === "오탐" ? "status-neutral" : "status-ok") + '" style="padding:1px 7px; font-size:11px;">' + ins.bleItem.status + '</span>' : "") + '</div><span class="muted" style="font-weight:800;">연속 ' + ins.bleRunMax + '회 ›</span></div>' +
+      '<div class="sig-name"><span>가까운 BLE 기기 평소보다 +' + ins.bleMax + '대</span></div><div class="sig-reason">가까운(' + S().bleThr + 'dBm 이상) 기기 수 증가 · 감독 교사 몫 ' + S().teacher + '대 제외 (참고)</div></button></li>';
+  }
   function rInspect() {
+    var act = activeRoom();
     if (!ins) {
       var withBase = store.rooms.filter(function (r) { return r.baseline; });
-      var sel = h("select", { id: "ins-room", "aria-label": "점검할 교실" }, withBase.map(function (r) { return h("option", { value: r.id, text: r.name, selected: r.id === store.sel }); }));
-      fill("v-inspect", [h("h2", { text: "점검" }),
-        h("section", { class: "card" },
-          withBase.length ? [h("label", { text: "교실" }), sel,
-            h("p", { class: "muted", text: "스캔 주기 " + S().interval + "초 · 세기 문턱 " + S().thr + "dBm · 연속 " + S().consec + "회 · 감독 교사 몫 " + S().teacher + "대 (설정에서 바꿈)" }),
-            h("div", { class: "row" }, h("button", { id: "btn-start", text: "점검 시작", onclick: function () { store.sel = sel.value; saveStore(); inspectStart(sel.value); } }))]
-            : h("p", { class: "muted", text: "기준선이 있는 교실이 없습니다. 홈에서 교실을 추가하고 기준선을 만드세요." })),
-        h("div", { class: "note", text: DISCLAIM })]);
-      return;
+      return '<div class="screen-heading"><h3>4. 점검</h3></div>' +
+        (act && !act.baseline ? '<div class="callout callout-warn" role="alert"><span aria-hidden="true">⚠️</span><div><strong>' + esc(act.name) + ' 교실의 기준선이 아직 없습니다</strong><p>빈 교실에서 기준선을 먼저 저장해야 새 신호와 BLE +N대를 정확히 비교합니다.</p><p><button type="button" class="btn btn-outline btn-compact" data-action="make-baseline">기준선 만들기</button></p></div></div>' : "") +
+        '<div class="card"><label for="ins-room" class="field-label">점검할 교실</label>' + (withBase.length
+          ? '<select id="ins-room" class="text-input" aria-label="점검할 교실">' + withBase.map(function (r) { return '<option value="' + esc(r.id) + '"' + (r.id === store.sel ? " selected" : "") + '>' + esc(r.name) + '</option>'; }).join("") + '</select>' +
+            '<p class="muted">스캔 주기 ' + S().interval + '초 · 세기 문턱 ' + S().thr + 'dBm · 연속 ' + S().consec + '회 · BLE ' + S().bleThr + 'dBm↑ · 감독 교사 몫 ' + S().teacher + '대 (설정에서 바꿈)</p>' +
+            '<button type="button" class="btn btn-primary btn-block" id="btn-start" data-action="start-inspect-select">점검 시작 →</button>'
+          : '<p class="muted">기준선이 있는 교실이 없습니다. 홈에서 교실을 추가하고 기준선을 만드세요.</p><button type="button" class="btn btn-outline btn-block" data-nav="home">홈으로</button>') + '</div>' +
+        '<div class="callout callout-warn"><span aria-hidden="true">ℹ️</span><div><strong>' + NOTE_REF + '</strong><p>' + NOTE_LIMIT + '</p></div></div>';
     }
-    var list = insList(), bleLv = bleJudge(ins), lv = worst(list, bleLv), L = LEVEL[lv], r = room(ins.roomId);
-    var bleNow = ins.delta > 0 ? "+" + ins.delta + "대" : "변화 없음";
-    fill("v-inspect", [
-      h("div", { class: "row sp" }, h("h2", { style: "margin:0", text: "점검 중 – " + ins.name }), ins.paused ? pill("warn", "일시정지") : pill("ok", "진행 중")),
-      h("p", { class: "muted", id: "ins-meta", text: "경과 " + dur(Date.now() - ins.start) + " · 스캔 " + ins.scans + "회 · 마지막 " + (ins.lastAt ? hms(new Date(ins.lastAt)) : "-") }),
-      h("div", { class: "light " + L.c, id: "ins-light" }, lv === "none" ? "정상" : L.t, h("small", { text: lv === "none" ? "기준선에 없는 신호가 없습니다" : "달라진 신호 Wi-Fi " + list.length + "건" + (ins.bleMax > 0 ? " · BLE " + bleNow : "") })),
-      h("div", { class: "row" },
-        h("button", { text: "지금 스캔", disabled: !connected, onclick: function () { diag.scanSentAt = new Date(); send("SCAN"); } }),
-        h("button", { class: "sub", text: ins.paused ? "재개" : "일시정지", "data-act": "pause", onclick: function () { ins.paused = !ins.paused; send(ins.paused ? "AUTO:0" : "AUTO:1"); render(); } }),
-        h("button", { class: "danger", text: "점검 끝내기", "data-act": "end", onclick: inspectEnd })),
-      h("div", { class: "note", text: DISCLAIM }),
-      h("section", { class: "card", style: "margin-top:8px" }, h("h2", { text: "BLE (가까운 기기 " + S().bleThr + "dBm 이상)" }),
-        S().bleOn ? h("p", { id: "ble-line" }, "지금 ", h("b", { text: ins.near + "대" }), " · 평소 " + r.baseline.bleNear + "대 · 감독 교사 몫 " + S().teacher + "대 제외 → ", h("b", { text: bleNow }), " ", ins.bleMax > 0 ? pill(LEVEL[bleLv].c, LEVEL[bleLv].t) : null)
-          : h("p", { class: "muted", text: "설정에서 BLE 점검을 껐습니다." })),
-      h("div", { class: "row" }, pill("warn", "새로 생김 " + ins.newCount), pill("b24", "사라짐 " + ins.goneCount)),
-      h("h3", { text: "달라진 Wi-Fi 신호" }),
-      list.length ? list.map(function (it) { return itemCard(it); }) : h("p", { class: "muted", text: ins.scans ? "기준선에 없는 Wi-Fi가 아직 없습니다." : "첫 스캔을 기다리는 중…" })
-    ]);
+    var r = room(ins.roomId), list = insList(), bleLv = bleJudge(ins), lv = worst(list, bleLv), v = verdict(lv, list.length, ins.bleMax), baseNear = r.baseline.bleNear;
+    var bs = bleStats(ins.near, baseNear), w5 = list.filter(function (i) { return i.ch >= 36; }).length;
+    var baseCnt = r.baseline.wifi.length + baseNear;
+    return '<div class="verdict-banner ' + v.cls + '" role="region" aria-label="실시간 점검 신호등" id="ins-light"><div class="card-row"><span class="verdict-level">' + icon(lv) + " " + v.text + " · " + esc(v.head) + '</span></div><p class="verdict-desc">' + esc(v.desc) + '</p></div>' +
+      '<div class="live-strip"><div class="live-top"><div class="live-info"><span class="pulse-dot" style="' + (ins.paused ? "animation:none; background:var(--warn-solid);" : "") + '" aria-hidden="true"></span><div><div style="font-size:13px; font-weight:800;">' + esc(ins.name) + ' · 경과 <span class="mono" id="ins-elapsed">' + dur(Date.now() - ins.start) + '</span></div>' +
+      '<div class="muted" style="font-size:11.5px;">마지막 스캔 <span class="mono">' + (ins.lastAt ? hms(new Date(ins.lastAt)) : "-") + '</span> · ' + (ins.paused ? "일시정지됨" : S().interval + "초 주기") + '</div></div></div><span class="status-pill status-neutral">스캔 ' + ins.scans + '회</span></div>' +
+      '<div class="btn-grid-3"><button type="button" class="btn btn-primary btn-compact" data-action="scan-now"' + (connected ? "" : " disabled") + '>지금 스캔</button><button type="button" class="btn btn-outline btn-compact" data-action="toggle-pause">' + (ins.paused ? "재개" : "일시정지") + '</button>' +
+      '<button type="button" class="btn btn-danger-outline btn-compact" data-action="finish-inspect">점검 끝내기</button></div></div>' +
+      '<div class="kpi-grid"><div class="kpi-tile ' + (list.length ? "is-alert" : "") + '"><span class="kpi-k">새 Wi-Fi</span><span class="kpi-v">' + list.length + '건</span><span class="kpi-delta">5G ' + w5 + ' · 2.4G ' + (list.length - w5) + '</span></div>' +
+      '<div class="kpi-tile ' + (bs.net >= 4 ? "is-alert" : bs.net >= 2 ? "is-warn" : "") + '"><span class="kpi-k">가까운 BLE</span><span class="kpi-v">' + (S().bleOn ? "+" + bs.net + "대" : "끔") + '</span><span class="kpi-delta">' + S().bleThr + 'dBm↑ (' + ins.near + '대)</span></div>' +
+      '<div class="kpi-tile"><span class="kpi-k">새로 생김 / 사라짐</span><span class="kpi-v">' + ins.newCount + ' / ' + ins.goneCount + '</span><span class="kpi-delta">기준 ' + baseCnt + '개</span></div></div>' +
+      '<div class="card" style="padding:10px 12px; gap:7px;"><div class="card-row"><strong style="font-size:13px;">가까운 BLE(' + S().bleThr + 'dBm 이상) 기준선 비교</strong><span class="status-pill ' + (bs.net >= 4 ? "status-danger" : bs.net >= 2 ? "status-warn" : "status-ok") + '" style="padding:2px 8px; font-size:11.5px;">평소 대비 ' + fmtDelta(bs.delta) + ' (교사몫 ' + S().teacher + '대 제외 +' + bs.net + '대)</span></div>' +
+      '<div class="ble-bars"><div class="ble-bar-row"><span class="muted">기준선</span><div class="ble-track"><div class="ble-fill-base" style="width:' + Math.min(100, baseNear * 10) + '%"></div></div><span class="mono" style="text-align:right;">' + baseNear + '대</span></div>' +
+      '<div class="ble-bar-row"><span>현재</span><div class="ble-track"><div class="ble-fill-now ' + (bs.net >= 4 ? "is-danger" : bs.net >= 2 ? "" : "is-ok") + '" style="width:' + Math.min(100, ins.near * 10) + '%"></div></div><span class="mono" style="text-align:right;">' + ins.near + '대</span></div></div></div>' +
+      '<div class="callout callout-warn" style="padding:8px 10px;"><span aria-hidden="true">ℹ️</span><div><strong>' + NOTE_REF + '</strong><p>' + NOTE_LIMIT + '</p></div></div>' +
+      '<div class="section-label"><span>새로 생긴 신호 (문턱 ' + S().thr + 'dBm · ' + S().consec + '회↑)</span><button type="button" class="btn btn-subtle btn-compact" style="min-block-size:32px; font-size:12px;" data-nav="all-signals">전체 신호 ›</button></div>' +
+      '<ul class="signal-list" role="list">' + (ins.bleMax > 0 ? bleCardHtml(bleLv) : "") + list.map(sigCardHtml).join("") +
+      ((list.length || ins.bleMax > 0) ? "" : '<li class="card" style="text-align:center; padding:18px 12px;"><strong style="color:var(--ok-ink); font-size:15px;">' + (ins.scans ? "새로 생긴 신호가 없습니다 (정상)" : "첫 스캔을 기다리는 중…") + '</strong><span class="muted">[전체 신호]에서 기준선 일치 신호를 확인할 수 있습니다.</span></li>') + '</ul>';
   }
 
-  function recSummaryRow(r) {
-    var L = LEVEL[r.level];
-    return h("div", { class: "card", "data-rec": r.id },
-      h("div", { class: "row sp" }, h("label", { class: "chk", style: "margin:0" }, h("input", { type: "checkbox", checked: !!recSel[r.id], "aria-label": r.room + " 선택", onchange: function (e) { recSel[r.id] = e.target.checked; render(); } }), h("span", { text: r.room })), pill(L.c, L.t)),
-      h("p", { class: "muted", text: fdt(r.start) + " ~ " + hms(new Date(r.end)) + " · 스캔 " + r.scans + "회 · 달라진 신호 " + r.items.length + "건" }),
-      h("button", { class: "sub sm", text: "열기", onclick: function () { openRecord(r.id); } }));
+  // =========================================================== 5. 신호 상세
+  function chartSvg(vals, thresh, unitNote, label, lo, hi) {
+    var W = 330, H = 110, pL = 36, pR = 14, pT = 14, pB = 22; vals = vals.length ? vals : [0];
+    function mx(i) { return pL + (i / Math.max(1, vals.length - 1)) * (W - pL - pR); }
+    function my(v) { var c = Math.max(lo, Math.min(hi, v)); return pT + ((hi - c) / (hi - lo)) * (H - pT - pB); }
+    var pts = vals.map(function (v, i) { return mx(i).toFixed(1) + "," + my(v).toFixed(1); }).join(" "), ty = my(thresh).toFixed(1);
+    var grid = [0.25, 0.5, 0.75].map(function (f) { var g = hi - (hi - lo) * f; return '<line x1="' + pL + '" y1="' + my(g) + '" x2="' + (W - pR) + '" y2="' + my(g) + '" stroke="var(--border)" stroke-width="1"/><text x="4" y="' + (my(g) + 3) + '" font-size="10" fill="var(--text-muted)">' + Math.round(g) + '</text>'; }).join("");
+    var dots = vals.map(function (v, i) { return '<circle cx="' + mx(i).toFixed(1) + '" cy="' + my(v).toFixed(1) + '" r="4" fill="var(--brand)" stroke="var(--card-bg)" stroke-width="1.5"/>'; }).join("");
+    var xl = vals.map(function (v, i) { return '<text x="' + mx(i).toFixed(1) + '" y="' + (H - 4) + '" text-anchor="middle" font-size="10" fill="var(--text-muted)">' + (i === vals.length - 1 ? "현재" : "-" + (vals.length - 1 - i)) + '</text>'; }).join("");
+    return '<div class="chart-box"><svg class="chart-svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(label) + '">' + grid + '<line x1="' + pL + '" y1="' + ty + '" x2="' + (W - pR) + '" y2="' + ty + '" stroke="var(--danger-border)" stroke-width="1.5" stroke-dasharray="4 3"/>' +
+      '<text x="' + (W - pR) + '" y="' + (Number(ty) - 4) + '" text-anchor="end" font-size="10" font-weight="700" fill="var(--danger-ink)">' + esc(unitNote) + '</text><polyline fill="none" stroke="var(--brand)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="' + pts + '"/>' + dots + xl + '</svg></div>';
   }
-  function rRecords() {
+  function actionsCard(status, memo, memoId, canBase) {
+    return '<div class="card"><h4 class="card-title">감독관 확인 · 조치</h4><div class="btn-grid-3">' + STATUS.map(function (s) {
+      return '<button type="button" class="btn btn-ok-outline btn-compact ' + (status === s ? "btn-active-state" : "") + '" data-set-status="' + s + '" aria-pressed="' + (status === s) + '">' + (status === s ? "✓ " : "") + s + '</button>'; }).join("") + '</div>' +
+      '<div class="field"><label for="signalMemoInput">메모</label><textarea id="signalMemoInput" class="textarea-input" placeholder="예: 2분단 뒤쪽 육안 확인, 복도 이동 기기 등">' + esc(memo) + '</textarea></div>' +
+      '<div class="btn-grid-2"><button type="button" class="btn btn-primary" data-action="save-signal-memo">메모 저장</button><button type="button" class="btn btn-warn-outline" data-action="add-to-baseline"' + (canBase ? "" : " disabled") + '>' + (canBase ? "기준선에 추가" : "기준선에 추가 불가") + '</button></div></div>';
+  }
+  function rDetail() {
+    if (!selSig) return '<div class="card"><span class="muted">선택한 신호가 없습니다.</span><button type="button" class="btn btn-primary" data-nav="inspect">점검으로</button></div>';
+    if (selSig.kind === "ble") {
+      if (!ins) return '<div class="card"><span class="muted">점검이 끝나 BLE 상세를 볼 수 없습니다. 기록에서 확인하세요.</span><button type="button" class="btn btn-primary" data-nav="history">기록으로</button></div>';
+      var bleLv = bleJudge(ins), lm = LV[bleLv], r = room(ins.roomId), base = r.baseline.bleNear, bs = bleStats(ins.near, base);
+      return '<div class="card" style="border-color:var(--warn-border); border-width:2px;"><div class="sig-head"><div class="sig-tags"><span class="status-pill ' + lm.cls + '">' + icon(bleLv) + " " + lm.t + '</span><span class="tag tag-ble">BLE</span><span class="tag tag-new">기준선 밖</span></div><span class="status-pill status-neutral">' + (ins.bleItem.status || "미확인") + '</span></div>' +
+        '<div><div class="muted">기기 이름</div><div style="font-size:20px; font-weight:900;">가까운 BLE 기기 평소보다 +' + ins.bleMax + '대</div></div>' +
+        '<div class="callout callout-warn" style="padding:9px 10px;"><div><strong>위험도 판단 이유 (참고용)</strong><p>가까운(' + S().bleThr + 'dBm 이상) 기기 평소 ' + base + '대 → 최대 ' + ins.nearMax + '대, 감독 교사 몫 ' + S().teacher + '대 제외 후 최대 +' + ins.bleMax + '대. BLE는 주소가 계속 바뀌어 개수로만 비교합니다.</p></div></div>' +
+        '<div class="spec-grid"><div class="spec-box"><div class="spec-k">지금 / 평소</div><div class="spec-v">' + ins.near + '대 / ' + base + '대</div></div><div class="spec-box"><div class="spec-k">지금 증가</div><div class="spec-v">' + fmtDelta(bs.delta) + ' (교사 몫 제외 +' + bs.net + '대)</div></div>' +
+        '<div class="spec-box"><div class="spec-k">연속 증가 (최대)</div><div class="spec-v">' + ins.bleRunMax + '회</div></div><div class="spec-box"><div class="spec-k">감독 교사 몫</div><div class="spec-v">' + S().teacher + '대</div></div></div></div>' +
+        '<div class="card"><div class="card-row"><h4 class="card-title">가까운 BLE 대수 추이</h4><span class="muted">기준 ' + (base + S().teacher) + '대 (평소+교사몫)</span></div>' + chartSvg(ins.bleHist.slice(-8), base + S().teacher, "기준 " + (base + S().teacher) + "대", "가까운 BLE 대수 추이, 현재 " + ins.near + "대", 0, Math.max(10, ins.nearMax + 1)) + '</div>' +
+        actionsCard(ins.bleItem.status, ins.bleItem.memo, "", false);
+    }
+    var it = ins && ins.items[selSig.key];
+    if (!it) {
+      var ls = lastScan && lastScan.wifi.filter(function (w) { return w.bssid === selSig.key; })[0];
+      if (!ls) return '<div class="card"><span class="muted">이 신호는 지금 보이지 않습니다.</span><button type="button" class="btn btn-primary" data-nav="all-signals">전체 신호 목록</button></div>';
+      var b0 = bandOf(ls.ch);
+      return '<div class="card"><div class="sig-head"><div class="sig-tags"><span class="status-pill status-ok">' + statusIconSvg("ok") + ' 정상</span><span class="tag ' + bandCls(b0) + '">' + b0 + ' · CH ' + ls.ch + '</span><span class="tag tag-base">기준선 안 · 예외</span></div></div>' +
+        '<div><div class="muted">SSID</div><div style="font-size:20px; font-weight:900; word-break:break-word;">' + esc(ls.ssid || "(숨김 이름)") + '</div></div>' +
+        '<div class="spec-grid"><div class="spec-box"><div class="spec-k">주소 (BSSID)</div><div class="spec-v mono" style="font-size:12.5px;">' + esc(ls.bssid) + '</div></div><div class="spec-box"><div class="spec-k">채널 · 대역</div><div class="spec-v">' + b0 + ' · CH ' + ls.ch + '</div></div>' +
+        '<div class="spec-box"><div class="spec-k">현재 세기</div><div class="spec-v mono">' + ls.rssi + ' dBm</div></div><div class="spec-box"><div class="spec-k">판정</div><div class="spec-v">기준선 안이거나 학교 Wi-Fi 예외라 점검 대상이 아닙니다</div></div></div></div>';
+    }
+    var j = judge(it), lm2 = LV[j.level], b = bandOf(it.ch);
+    return '<div class="card" style="border-color:' + (j.level === "high" ? "var(--danger-border)" : j.level === "caution" ? "var(--warn-border)" : "var(--border)") + '; border-width:2px;"><div class="sig-head"><div class="sig-tags"><span class="status-pill ' + lm2.cls + '">' + icon(j.level) + " " + lm2.t + '</span><span class="tag ' + bandCls(b) + '">' + b + ' · CH ' + it.ch + '</span><span class="tag tag-new">기준선 밖</span></div><span class="status-pill status-neutral">' + (it.status || "미확인") + '</span></div>' +
+      '<div><div class="muted">SSID / 기기 이름</div><div style="font-size:20px; font-weight:900; word-break:break-word;">' + esc(it.name || "(숨김 이름)") + '</div></div>' +
+      '<div class="callout ' + (j.level === "high" ? "callout-danger" : j.level === "caution" ? "callout-warn" : "callout-watch") + '" style="padding:9px 10px;"><div><strong>위험도 판단 이유 (참고용)</strong><p>' + esc(j.why.join(" · ") || "-") + '</p></div></div>' +
+      '<div class="spec-grid"><div class="spec-box"><div class="spec-k">주소 (BSSID)</div><div class="spec-v mono" style="font-size:12.5px;">' + esc(it.key) + '</div></div><div class="spec-box"><div class="spec-k">채널 · 대역</div><div class="spec-v">' + b + ' · CH ' + it.ch + '</div></div>' +
+      '<div class="spec-box"><div class="spec-k">처음 / 마지막 본 시각</div><div class="spec-v mono" style="font-size:12.5px;">' + hms(new Date(it.first)) + ' ~ ' + hms(new Date(it.last)) + '</div></div><div class="spec-box"><div class="spec-k">연속 출현 / 현재 세기</div><div class="spec-v">' + it.consec + '회 (최대 ' + it.run + '회) · <span class="mono">' + (it.present ? it.rssi : "-") + ' dBm</span></div></div></div></div>' +
+      '<div class="card"><div class="card-row"><h4 class="card-title">신호 세기 추이 (최근 ' + Math.min(8, it.hist.length) + '회)</h4><span class="muted">문턱 ' + S().thr + ' dBm</span></div>' + chartSvg(it.hist.slice(-8), S().thr, "문턱 " + S().thr + "dBm", "최근 신호 세기 추이, 최대 " + it.max + " dBm", -90, -30) + '</div>' +
+      actionsCard(it.status, it.memo, "", true);
+  }
+
+  // =========================================================== 6. 전체 신호 목록
+  function allEntries() {
+    if (!lastScan) return [];
+    var r = ins ? room(ins.roomId) : activeRoom(), base = {}; if (r && r.baseline) r.baseline.wifi.forEach(function (w) { base[w.bssid] = 1; });
+    var exc = S().exceptions.map(function (x) { return x.toLowerCase(); }), out = [];
+    lastScan.wifi.forEach(function (w) {
+      var tracked = ins && ins.items[w.bssid], inB = !!base[w.bssid] || (w.ssid && exc.indexOf(w.ssid.toLowerCase()) >= 0);
+      out.push({ kind: "wifi", key: w.bssid, name: w.ssid || "(숨김 이름)", ch: w.ch, band: bandOf(w.ch), rssi: w.rssi, isNew: !!tracked && !inB, level: tracked ? tracked.level || judge(tracked).level : "none", run: tracked ? tracked.run : 0, note: inB ? (base[w.bssid] ? "기준선 안" : "학교 Wi-Fi 예외") : "기준선 밖" });
+    });
+    lastScan.ble.forEach(function (b) {
+      var near = b.rssi >= S().bleThr;
+      out.push({ kind: "ble", key: b.mac, name: b.name || "(이름 없음 · BLE)", ch: null, band: "BLE", rssi: b.rssi, isNew: false, level: "none", run: 0, note: near ? "가까운 BLE" : "먼 BLE", near: near });
+    });
+    return out;
+  }
+  function allListHtml() {
+    var q = allSearch.trim().toLowerCase(), list = allEntries().filter(function (e) {
+      if (allFilter === "new" && !e.isNew) return false;
+      if (allFilter === "wifi" && e.kind !== "wifi") return false;
+      if (allFilter === "ble" && e.kind !== "ble") return false;
+      return !q || (e.name + " " + e.key + " " + e.band + " " + (e.ch || "")).toLowerCase().indexOf(q) >= 0;
+    }).sort(function (a, b) { if (allSort === "rssi") return b.rssi - a.rssi; if (a.isNew !== b.isNew) return a.isNew ? -1 : 1; return b.rssi - a.rssi; });
+    if (!list.length) return '<li class="card" style="text-align:center;"><span class="muted">' + (lastScan ? "조건에 맞는 신호가 없습니다." : "아직 완료된 스캔이 없습니다.") + '</span></li>';
+    return list.slice(0, 150).map(function (e) {
+      var lm = LV[e.level], card = e.isNew ? lm.card : "is-baseline", open = e.kind === "wifi";
+      var inner = '<div class="sig-head"><div class="sig-tags"><span class="tag ' + (e.isNew ? "tag-new" : "tag-base") + '">' + (e.isNew ? "기준선 밖 · 새것" : esc(e.note)) + '</span><span class="tag ' + bandCls(e.band) + '">' + e.band + (e.ch ? " · CH " + e.ch : "") + '</span>' +
+        (e.isNew ? '<span class="status-pill ' + lm.cls + '" style="padding:1px 7px; font-size:11px;">' + lm.t + '</span>' : "") + '</div><span class="rssi-val mono">' + e.rssi + ' dBm' + (open ? " ›" : "") + '</span></div><div class="sig-name">' + esc(e.name) + '</div><div class="sig-meta"><span class="mono">' + esc(maskAddr(e.key)) + '</span><span>' + (e.run ? "연속 " + e.run + "회" : "") + '</span></div>';
+      return open ? '<li><button type="button" class="sig-card sig-card-btn ' + card + '" data-open-signal="wifi|' + esc(e.key) + '">' + inner + '</button></li>' : '<li><div class="sig-card ' + card + '">' + inner + '</div></li>';
+    }).join("") + (list.length > 150 ? '<li class="muted" style="text-align:center">상위 150건만 표시합니다. 검색으로 좁히세요.</li>' : "");
+  }
+  function allCountHtml() {
+    var e = allEntries(), n = e.filter(function (x) { return x.isNew; }).length, nb = e.filter(function (x) { return x.kind === "ble" && x.near; }).length;
+    return "기준선 안/밖 전체 표시 · 가까운 BLE(" + S().bleThr + "dBm↑) " + nb + "대 · 새것 " + n + "건";
+  }
+  function rAll() {
+    var e = allEntries(), cNew = e.filter(function (x) { return x.isNew; }).length, cW = e.filter(function (x) { return x.kind === "wifi"; }).length, cB = e.length - cW;
+    function chip(v, t) { return '<button type="button" class="filter-chip" data-all-filter="' + v + '" aria-pressed="' + (allFilter === v) + '">' + t + '</button>'; }
+    function seg(v, t) { return '<button type="button" class="seg-btn" style="min-block-size:30px; font-size:12px; padding:0 9px;" data-all-sort="' + v + '" aria-pressed="' + (allSort === v) + '">' + t + '</button>'; }
+    return '<div class="field"><label for="allSignalSearch" class="sr-only">신호 이름 또는 주소 검색</label><input id="allSignalSearch" class="search-input" type="search" placeholder="SSID, 기기 이름, MAC 주소 검색..." value="' + esc(allSearch) + '" autocomplete="off" autocapitalize="off" /></div>' +
+      '<div class="chip-scroller" id="allChips" role="group" aria-label="전체 신호 필터">' + chip("all", "전체 (" + e.length + ")") + chip("new", "새것만 (" + cNew + ")") + chip("wifi", "Wi-Fi (" + cW + ")") + chip("ble", "BLE (" + cB + ")") + '</div>' +
+      '<div class="card-row"><span class="muted" id="allSignalsCount">' + allCountHtml() + '</span><div class="seg-group" id="allSorts" role="group" aria-label="정렬 기준">' + seg("new", "새것순") + seg("rssi", "세기순") + '</div></div>' +
+      '<ul class="signal-list" id="allSignalsList" role="list">' + allListHtml() + '</ul>';
+  }
+  // 검색·필터·정렬은 목록만 다시 그린다(검색 칸은 그대로 두어 키보드가 닫히지 않는다).
+  function refreshAllList() {
+    var l = $("allSignalsList"); if (!l) return;
+    l.innerHTML = allListHtml(); $("allSignalsCount").textContent = allCountHtml();
+    document.querySelectorAll("#allChips [data-all-filter]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.allFilter === allFilter)); });
+    document.querySelectorAll("#allSorts [data-all-sort]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.allSort === allSort)); });
+  }
+
+  // =========================================================== 7. 점검 결과 요약 (스크린샷 한 화면)
+  function curRec() { return recs.filter(function (x) { return x.id === recId; })[0] || null; }
+  function rSummary() {
+    var r = curRec();
+    if (!r) return '<div class="card" style="text-align:center;"><strong>보여줄 점검 결과가 없습니다</strong><span class="muted">기록 목록에서 점검을 고르세요.</span><button type="button" class="btn btn-primary" data-nav="history">기록 목록</button></div>';
+    var lm = LV[r.level], st = recStats(r), bleSum = st.base != null ? "가까운 BLE " + st.base + "→" + st.peak + "대 (+" + st.net + "대, 교사몫 " + (r.ble ? r.ble.teacher : r.cfg.teacher) + "대 제외)" : "가까운 BLE +" + st.net + "대 (교사몫 제외)";
+    var rows = r.items.length ? r.items.map(function (i) {
+      var l = LV[i.level]; return '<tr><td><span class="status-pill ' + l.cls + '" style="padding:1px 6px; font-size:11px;">' + icon(i.level) + " " + l.t + '</span></td><th scope="row" style="font-weight:800;">' + esc((i.name || "(숨김 이름)") + (i.kind === "ble" ? " (BLE)" : i.ch >= 36 ? " (5G)" : " (2.4G)")) + '</th><td class="mono">' + esc(i.max === "" ? "-" : i.max) + '</td><td>' + esc(i.count) + '회</td><td>' + esc(i.status || "미확인") + '</td></tr>'; }).join("")
+      : '<tr><td colspan="5" style="text-align:center; color:var(--ok-ink); padding:12px;">달라진 신호 없음 (정상)</td></tr>';
+    var itemsEdit = r.items.length ? '<div class="card"><h4 class="card-title">항목별 확인 · 메모</h4>' + r.items.map(function (i, idx) {
+      return '<div class="field" style="border-top:1px solid var(--border); padding-top:8px;"><strong style="font-size:13.5px;">' + esc(i.name || "(숨김 이름)") + '</strong><div class="btn-grid-3">' + STATUS.map(function (s) {
+        return '<button type="button" class="btn btn-ok-outline btn-compact ' + (i.status === s ? "btn-active-state" : "") + '" data-rec-status="' + idx + '|' + s + '" aria-pressed="' + (i.status === s) + '">' + (i.status === s ? "✓ " : "") + s + '</button>'; }).join("") + '</div>' +
+        '<input class="text-input" data-item-memo="' + idx + '" placeholder="메모" aria-label="항목 메모" value="' + esc(i.memo) + '" /></div>'; }).join("") + '</div>' : "";
+    return '<div class="summary-shot-card" aria-label="스크린샷용 점검 결과 요약"><div class="card-row"><div><span class="tag tag-24g" style="margin-bottom:4px;">스크린샷 요약</span><h3 style="margin:0; font-size:19px; font-weight:900;">' + esc(r.room) + ' 점검 결과</h3></div>' +
+      '<span class="status-pill ' + lm.cls + '" style="font-size:13.5px; padding:4px 11px;">' + icon(r.level) + " " + lm.t + '</span></div>' +
+      '<div class="spec-grid"><div class="spec-box"><div class="spec-k">시작 · 종료 시각</div><div class="spec-v mono" style="font-size:12px;">' + fdt(r.start) + ' ~ ' + hms(new Date(r.end)) + '</div></div><div class="spec-box"><div class="spec-k">스캔 횟수 / BLE 변화</div><div class="spec-v" style="font-size:12.5px;">' + r.scans + '회 · ' + esc(bleSum) + '</div></div></div>' +
+      '<div class="table-wrapper" tabindex="0" role="region" aria-labelledby="summaryTableCaption"><table class="summary-table"><caption id="summaryTableCaption">달라진 신호 요약 표 (' + r.items.length + '건)</caption><thead><tr><th scope="col">위험도</th><th scope="col">이름</th><th scope="col">dBm</th><th scope="col">횟수</th><th scope="col">확인</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+      '<div class="field"><label for="summaryMemoInput">점검자 메모</label><textarea id="summaryMemoInput" class="textarea-input" style="min-block-size:56px;" placeholder="현장 확인 및 조치 내용을 기록하세요">' + esc(r.note) + '</textarea></div>' +
+      '<div class="callout callout-warn" style="padding:8px 10px;"><span aria-hidden="true">ℹ️</span><div><strong>' + NOTE_REF + '</strong><p>' + NOTE_LIMIT + '</p></div></div></div>' +
+      '<div class="btn-grid-2"><button type="button" class="btn btn-primary" data-action="save-summary">저장</button><button type="button" class="btn btn-outline" data-action="go-export-current">내보내기 →</button></div>' + itemsEdit +
+      '<button type="button" class="btn btn-danger-outline btn-block" data-action="delete-this-record">이 기록 삭제</button>';
+  }
+
+  // =========================================================== 8. 기록 목록
+  function rHistory() {
     var list = sortedRecs(), sel = list.filter(function (r) { return recSel[r.id]; }), size = 0;
     try { size = JSON.stringify(recs).length; } catch (e) {}
-    fill("v-records", [h("h2", { text: "기록" }),
-      h("p", { class: "muted", text: "점검 기록 " + list.length + "건 · 저장 용량 약 " + Math.max(1, Math.round(size / 1024)) + "KB · 마지막으로 내보낸 시각 " + (store.lastExport ? fdt(store.lastExport) : "없음") }),
-      list.length ? [h("div", { class: "row" },
-        h("button", { class: "sub sm", text: "전체 선택", onclick: function () { list.forEach(function (r) { recSel[r.id] = true; }); render(); } }),
-        h("button", { class: "sub sm", text: "선택 해제", onclick: function () { recSel = {}; render(); } }),
-        h("button", { class: "danger sm", text: "선택 삭제 (" + sel.length + ")", disabled: !sel.length, "data-act": "del-sel", onclick: function () {
-          if (confirmBox("선택한 기록 " + sel.length + "건을 삭제할까요? 되돌릴 수 없습니다.")) { var ids = sel.map(function (r) { return r.id; }); recSel = {}; delRecs(ids).then(render); } } })),
-        h("div", { style: "height:8px" }), list.map(recSummaryRow),
-        exportCard(sel.length ? "선택한 " + sel.length + "건" : "전체 " + list.length + "건", function () { return sel.length ? sel : list; })]
-        : h("p", { class: "muted", text: "아직 기록이 없습니다. 점검을 끝내면 여기에 쌓입니다." })]);
+    var kb = Math.max(1, Math.round(size / 1024)), pct = Math.min(100, Math.round(kb / 2048 * 100));
+    var items = list.length ? list.map(function (r) {
+      var lm = LV[r.level], st = recStats(r);
+      return '<li class="record-row"><input type="checkbox" class="record-check" ' + (recSel[r.id] ? "checked" : "") + ' data-toggle-rec="' + esc(r.id) + '" aria-label="' + esc(fdt(r.start) + " " + r.room) + ' 기록 선택" />' +
+        '<button type="button" class="record-open-btn" data-open-record="' + esc(r.id) + '"><div class="card-row"><strong style="font-size:15.5px;">' + esc(r.room) + ' <span class="muted" style="font-weight:700;">' + esc(fdt(r.start).slice(0, 16)) + '~' + hm(r.end) + '</span></strong><span class="status-pill ' + lm.cls + '" style="padding:2px 8px; font-size:11.5px;">' + icon(r.level) + " " + lm.t + '</span></div>' +
+        '<div style="font-size:13px; font-weight:700; color:var(--text-secondary);">달라진 신호: Wi-Fi ' + st.wifi + '건 · 가까운 BLE +' + st.net + '대 (총 ' + r.items.length + '건)</div><div class="muted">' + esc(r.note || "메모 없음") + ' · 탭하여 요약 보기 ›</div></button></li>'; }).join("")
+      : '<li class="card" style="text-align:center; padding:22px 12px;"><strong>저장된 점검 기록이 없습니다</strong><span class="muted">점검을 끝내면 이 아이폰에 기록이 보관됩니다.</span></li>';
+    return '<div class="screen-heading"><h3>8. 기록 목록</h3><span class="status-pill status-neutral">총 ' + list.length + '건</span></div>' +
+      '<div class="card" style="padding:11px 12px; gap:7px;"><div class="card-row"><strong style="font-size:13.5px;">이 아이폰 저장 용량 (IndexedDB)</strong><span class="mono" style="font-size:12.5px; font-weight:800;">약 ' + kb + ' KB</span></div>' +
+      '<progress class="c5-progress is-ok" max="100" value="' + Math.max(4, pct) + '" aria-label="로컬 저장소 사용량"></progress><span class="muted">마지막으로 내보낸 시각 ' + (store.lastExport ? fdt(store.lastExport) : "없음") + '. iOS가 오래 미사용한 사이트 데이터를 정리할 수 있으니 시험 직후 내보내세요.</span></div>' +
+      '<div class="btn-grid-2"><button type="button" class="btn btn-danger-outline btn-compact" data-action="delete-selected-records"' + (sel.length ? "" : " disabled") + '>선택 삭제 (' + sel.length + ')</button><button type="button" class="btn btn-primary btn-compact" data-action="go-export-all"' + (list.length ? "" : " disabled") + '>전체 내보내기 →</button></div>' +
+      '<ul class="record-list" role="list">' + items + '</ul>';
   }
 
-  function rRecord() {
-    var r = recs.filter(function (x) { return x.id === recId; })[0];
-    if (!r) { show("records"); return; }
-    var L = LEVEL[r.level];
-    function save() { putRec(r); }
-    fill("v-record", [
-      h("div", { class: "row sp" }, h("h2", { text: "점검 결과 – " + r.room }), h("button", { class: "sub sm", text: "← 기록", onclick: function () { show("records"); } })),
-      h("section", { class: "card" }, h("div", { class: "light " + L.c }, L.t, h("small", { text: "참고용 · 최종 판단은 감독 교사" })),
-        h("table", {}, h("tr", {}, h("td", { text: "교실" }), h("td", { text: r.room })), h("tr", {}, h("td", { text: "시작" }), h("td", { text: fdt(r.start) })),
-          h("tr", {}, h("td", { text: "종료" }), h("td", { text: fdt(r.end) })), h("tr", {}, h("td", { text: "스캔 횟수" }), h("td", { text: r.scans + "회" })),
-          h("tr", {}, h("td", { text: "기준" }), h("td", { text: "세기 " + r.cfg.thr + "dBm, 연속 " + r.cfg.consec + "회, BLE " + r.cfg.bleThr + "dBm, 감독 교사 몫 " + r.cfg.teacher + "대" })))),
-      h("div", { class: "note", text: DISCLAIM }),
-      h("h3", { text: "달라진 신호 " + r.items.length + "건" }),
-      r.items.length ? r.items.map(function (it, i) {
-        var lv = LEVEL[it.level];
-        return h("div", { class: "item " + it.level, "data-item": i },
-          h("div", { class: "top" }, pill(lv.c, lv.t), h("span", { class: "nm", text: it.name || "(숨김 이름)" }), it.kind === "ble" ? pill("ble", "BLE") : pill(it.ch >= 36 ? "b5" : "b24", it.ch >= 36 ? "5GHz" : "2.4GHz")),
-          it.kind === "ble" ? null : h("div", { class: "muted" }, "ch" + it.ch + " · 최대 " + it.max + "dBm · " + it.count + "회 · ", h("span", { class: "mono", text: it.key })),
-          h("div", { class: "muted", text: "이유: " + it.why }),
-          h("div", { class: "row", style: "margin-top:6px" }, STATUS.map(function (s) { return h("button", { class: "sm " + (it.status === s ? "on" : "sub"), text: s, "data-st": s, onclick: function () { it.status = it.status === s ? "" : s; save(); render(); } }); })),
-          h("input", { placeholder: "메모", value: it.memo, "aria-label": "항목 메모", style: "margin-top:6px", onchange: function (e) { it.memo = e.target.value; save(); } }));
-      }) : h("p", { class: "muted", text: "기준선과 다른 신호가 없었습니다." }),
-      h("label", { text: "점검자 메모" }), h("textarea", { id: "rec-note", value: r.note, onchange: function (e) { r.note = e.target.value; save(); toast("메모를 저장했습니다."); } }),
-      exportCard("이 점검 1건", function () { return [r]; }),
-      h("button", { class: "danger", text: "이 기록 삭제", onclick: function () { if (confirmBox("이 기록을 삭제할까요? 되돌릴 수 없습니다.")) delRecs([r.id]).then(function () { show("records"); }); } })
-    ]);
+  // =========================================================== 9. 내보내기
+  function exportList() {
+    var all = sortedRecs();
+    if (expScope === "all") return all;
+    if (expScope === "selected") { var s = all.filter(function (r) { return recSel[r.id]; }); return s.length ? s : all.slice(0, 1); }
+    var c = recs.filter(function (r) { return r.id === expRecId; })[0] || all[0]; return c ? [c] : [];
   }
+  function previewText() {
+    var l = exportList(); if (!l.length) return "(내보낼 기록이 없습니다)";
+    var t = expFmt === "text" ? buildText(l) : buildCsv(l); return t.length > 1500 ? t.slice(0, 1500) + "\n… (미리보기는 앞부분만, 내보낼 때는 전체)" : t;
+  }
+  function rExport() {
+    var selN = recs.filter(function (r) { return recSel[r.id]; }).length;
+    function radio(name, v, cur, t) { return '<label class="radio-pill"><input type="radio" name="' + name + '" value="' + v + '"' + (cur === v ? " checked" : "") + ' /><span>' + t + '</span></label>'; }
+    var lab = expFmt === "text" ? "요약" : "CSV";
+    return '<div class="callout callout-ok"><span aria-hidden="true">🔒</span><div><strong>서버로 보내지 않음 · 이 아이폰에서 직접 내보내기</strong><p>서버로 보내지 않고 이 아이폰에서 직접 내보냅니다. 페이지는 인터넷으로 열고, 점검 데이터는 이 아이폰에만 저장됩니다.</p></div></div>' +
+      '<div class="card"><fieldset style="border:0; margin:0; padding:0; display:flex; flex-direction:column; gap:7px;"><legend class="field-label" style="padding:0;">내보낼 범위</legend><div class="radio-grid-3">' +
+      radio("expScope", "current", expScope, "이번 점검") + radio("expScope", "selected", expScope, "선택 (" + selN + ")") + radio("expScope", "all", expScope, "전체 (" + recs.length + ")") + '</div></fieldset>' +
+      '<fieldset style="border:0; margin:0; padding:0; display:flex; flex-direction:column; gap:7px; border-top:1px solid var(--border); padding-top:10px;"><legend class="field-label" style="padding:0;">내보낼 형식</legend><div class="radio-grid-2">' +
+      radio("expFmt", "csv", expFmt, "CSV (엑셀·Numbers)") + radio("expFmt", "text", expFmt, "요약 텍스트") + '</div></fieldset>' +
+      '<div class="field"><span class="field-label">미리보기</span><pre class="export-preview mono" id="exp-preview">' + esc(previewText()) + '</pre></div></div>' +
+      '<div style="display:flex; flex-direction:column; gap:8px;"><button type="button" class="btn btn-primary btn-block" data-action="export-share">공유 시트 열기 (AirDrop · 메일 · 파일)</button>' +
+      '<div class="btn-grid-2"><button type="button" class="btn btn-outline" data-action="export-copy">' + lab + ' 복사</button><button type="button" class="btn btn-outline" data-action="export-download">' + lab + ' 파일 저장</button></div></div>' +
+      '<div class="callout callout-watch" id="exp-msg" hidden><span aria-hidden="true">ℹ️</span><div><strong id="exp-msg-t"></strong></div></div>' +
+      '<p class="muted">한글이 깨지지 않도록 UTF-8(BOM) 파일로 만듭니다. 공유가 안 되면 복사하거나 파일로 저장하세요.</p>';
+  }
+  function expOut(t, c) {
+    var m = $("exp-msg"); if (!m) { toast(t); return; }
+    m.hidden = false; m.className = "callout " + (c === "ok" ? "callout-ok" : c === "bad" ? "callout-danger" : "callout-warn"); $("exp-msg-t").textContent = t;
+    if (c === "ok") { var le = $("last-export"); if (le) le.textContent = "마지막으로 내보낸 시각: " + fdt(store.lastExport); }
+  }
+  function runExport(fn) { var l = exportList(); if (!l.length) { expOut("내보낼 기록이 없습니다.", "warn"); return; } fn(l, expFmt, expOut); }
 
-  function numField(label, key, min, max, unit, help) {
-    return [h("label", { text: label + (unit ? " (" + unit + ")" : "") }),
-      h("input", { type: "number", inputmode: "numeric", min: min, max: max, value: S()[key], "data-set": key, onchange: function (e) {
-        var v = parseInt(e.target.value, 10); if (isNaN(v)) v = DEF[key]; v = Math.max(min, Math.min(max, v)); S()[key] = v; e.target.value = v; saveStore(); toast("저장했습니다."); } }),
-      help ? h("div", { class: "muted", text: help }) : null];
-  }
+  // =========================================================== 10. 설정 (+ 진단)
   function rSettings() {
-    fill("settings-form", [h("h2", { text: "설정" }),
-      h("section", { class: "card" },
-        numField("스캔 주기", "interval", 5, 300, "초", "점검 시작 때 보드에 전달합니다. 기본 15초."),
-        numField("위험 세기 문턱", "thr", -100, -20, "dBm", "이 값보다 센 새 Wi-Fi는 가까이 있다고 봅니다. 기본 -65."),
-        numField("연속 출현 횟수", "consec", 1, 10, "회", "연속으로 이만큼 보여야 '높음'이 됩니다. 기본 2."),
-        numField("BLE 가까운 기준", "bleThr", -100, -30, "dBm", "이 세기 이상인 BLE 기기를 '가까운 기기'로 셉니다. 기본 -70."),
-        numField("감독 교사 몫", "teacher", 0, 30, "대", "감독 교사 기기로 허용할 BLE 대수. 평소보다 늘어난 수에서 뺍니다."),
-        numField("기준선 스캔 횟수", "baselineScans", 1, 30, "회", "기준선 만들 때 합칠 스캔 수. 기본 5."),
-        h("label", { class: "chk" }, h("input", { type: "checkbox", checked: S().bleOn, onchange: function (e) { S().bleOn = e.target.checked; saveStore(); toast("저장했습니다."); } }), "BLE 기기도 점검"),
-        h("label", { text: "학교 Wi-Fi 이름 예외 (한 줄에 하나)" }),
-        h("textarea", { id: "exc", placeholder: "예: SchoolNet", value: S().exceptions.join("\n"), onchange: function (e) {
-          S().exceptions = e.target.value.split("\n").map(function (x) { return x.trim(); }).filter(Boolean); saveStore(); toast("예외 " + S().exceptions.length + "개 저장했습니다."); } }),
-        h("div", { class: "muted", text: "이 이름의 Wi-Fi는 새 주소로 나타나도 점검에서 제외합니다." })),
-      h("section", { class: "card" }, h("h2", { text: "기록 보관" }),
-        h("p", { class: "muted", text: "기준선과 설정은 이 아이폰의 localStorage, 점검 기록은 IndexedDB에만 있고 서버로 보내지 않습니다. iOS가 오래 안 쓴 사이트 데이터를 정리할 수 있으니 점검이 끝나면 바로 내보내세요." }),
-        h("button", { class: "danger", id: "btn-wipe", text: "모든 기록 삭제", onclick: function () { if (confirmBox("저장된 점검 기록 " + recs.length + "건을 모두 삭제할까요? 되돌릴 수 없습니다.")) { recSel = {}; clearRecs().then(function () { toast("모든 기록을 삭제했습니다."); render(); }); } } }))
-    ]);
+    var s = S(), r = activeRoom(), th = null; try { th = localStorage.getItem("insp.theme"); } catch (e) {}
+    function radio(name, v, cur, t) { return '<label class="radio-pill"><input type="radio" name="' + name + '" value="' + v + '"' + (cur === v ? " checked" : "") + ' /><span>' + t + '</span></label>'; }
+    function themeBtn(v, t, sm) { return '<button type="button" class="theme-opt" data-theme-set="' + v + '" aria-pressed="' + ((th === v) || (v === "system" && !th)) + '"><span>' + t + '</span><small>' + sm + '</small></button>'; }
+    return '<div class="screen-heading"><h3>10. 설정</h3><button type="button" class="btn btn-subtle btn-compact" data-nav="help">도움말 · 한계</button></div>' +
+      '<div class="card"><fieldset style="border:0; margin:0; padding:0; display:flex; flex-direction:column; gap:6px;"><div class="card-row"><legend class="field-label" style="padding:0;">스캔 주기 (5~300초)</legend><label style="display:inline-flex; align-items:center; gap:4px; font-size:12.5px; font-weight:800;">' +
+      '<input id="scanIntervalNum" class="text-input mono" style="width:68px; min-block-size:32px; padding:2px 7px; text-align:right; font-size:13px;" type="number" min="5" max="300" inputmode="numeric" value="' + s.interval + '" /><span>초</span></label></div><div class="radio-grid">' +
+      [5, 15, 30, 60].map(function (n) { return radio("scanInterval", n, s.interval, n + "초"); }).join("") + '</div></fieldset>' +
+      '<div class="field" style="border-top:1px solid var(--border); padding-top:9px;"><div class="card-row"><label for="rssiSlider">위험 세기 문턱 (Wi-Fi 새 신호)</label><span class="status-pill status-danger mono" id="rssiSliderVal">' + s.thr + ' dBm</span></div>' +
+      '<input id="rssiSlider" type="range" min="-100" max="-30" step="1" value="' + s.thr + '" /><p class="field-hint">기본값 -65 dBm. 숫자가 클수록(-55 등) 더 가까운 신호만 높음으로 판정합니다.</p></div>' +
+      '<fieldset style="border:0; margin:0; padding:0; display:flex; flex-direction:column; gap:6px; border-top:1px solid var(--border); padding-top:9px;"><legend class="field-label" style="padding:0;">연속 출현 횟수 (오탐 줄이기 · 기본 2회)</legend><div class="radio-grid">' +
+      [1, 2, 3, 4].map(function (n) { return radio("consecCount", n, s.consec, n + "회"); }).join("") + '</div></fieldset></div>' +
+      '<div class="card"><div class="toggle-row"><div><label for="chkBle" class="field-label" style="display:block;">BLE 포함 여부 (가까운 기기 ' + s.bleThr + 'dBm↑)</label><span class="field-hint">기준선 대비 가까운 기기 수("+N대") 비교</span></div><input id="chkBle" type="checkbox" switch' + (s.bleOn ? " checked" : "") + ' /></div>' +
+      '<div class="field" style="border-top:1px solid var(--border); padding-top:9px;"><label for="bleThrNum">BLE 가까운 기준 (dBm, 기본 -70)</label><input id="bleThrNum" class="text-input mono" type="number" min="-100" max="-30" inputmode="numeric" value="' + s.bleThr + '" /></div>' +
+      '<div class="toggle-row" style="border-top:1px solid var(--border); padding-top:9px;"><div><span class="field-label" style="display:block;">감독 교사 몫 (BLE 허용 대수)</span><span class="field-hint">감독관 본인 폰·워치만큼 증가분 제외</span></div><div class="stepper"><button type="button" class="stepper-btn" data-action="proctor-dec" aria-label="감독 교사 몫 줄이기">−</button><strong class="mono" id="proctorVal" style="min-width:30px; text-align:center;">' + s.teacher + '대</strong><button type="button" class="stepper-btn" data-action="proctor-inc" aria-label="감독 교사 몫 늘리기">+</button></div></div>' +
+      '<div class="field" style="border-top:1px solid var(--border); padding-top:9px;"><label for="baselineScansNum">기준선 스캔 횟수 (기본 5회)</label><input id="baselineScansNum" class="text-input mono" type="number" min="1" max="30" inputmode="numeric" value="' + s.baselineScans + '" /></div>' +
+      '<div class="field" style="border-top:1px solid var(--border); padding-top:9px;"><label for="schoolWifiInput">학교 Wi-Fi 이름 예외 목록 (줄바꿈 구분)</label><textarea id="schoolWifiInput" class="textarea-input mono" style="font-size:12.5px;" placeholder="예: SchoolNet">' + esc(s.exceptions.join("\n")) + '</textarea><p class="field-hint">이 이름의 Wi-Fi는 새 주소로 나타나도 점검에서 제외합니다.</p></div></div>' +
+      '<div class="card"><span class="field-label">화면 테마 (시험실 저눈부심 다크 모드)</span><div class="theme-3way" role="group" aria-label="화면 테마 선택">' + themeBtn("system", "시스템", "기기 설정") + themeBtn("light", "라이트", "밝은 화면") + themeBtn("dark", "다크", "저눈부심") + '</div></div>' +
+      '<button type="button" class="btn btn-primary btn-block" data-action="save-settings">설정 저장</button>' +
+      '<div class="callout callout-ok"><span aria-hidden="true">🔒</span><div><strong>기록 보관 안내</strong><p>페이지는 인터넷으로 열고, 점검 데이터는 이 아이폰에만 저장됩니다. 기준선·설정은 localStorage, 점검 기록은 IndexedDB에 있고 서버로 보내지 않습니다. iOS가 오래 안 쓴 사이트 데이터를 정리할 수 있으니 점검이 끝나면 바로 내보내세요.</p></div></div>' +
+      '<div class="danger-zone"><h4>기준선 · 교실 · 기록 삭제</h4><p>현재 교실(' + esc(r ? r.name : "선택 없음") + ')의 기준선·교실, 또는 이 아이폰의 모든 점검 기록을 삭제합니다.</p><div class="btn-grid-2">' +
+      '<button type="button" class="btn btn-danger-outline btn-compact" data-action="delete-baseline"' + (r && r.baseline ? "" : " disabled") + '>기준선 삭제</button><button type="button" class="btn btn-danger-outline btn-compact" data-action="delete-room"' + (r ? "" : " disabled") + '>교실 삭제</button></div>' +
+      '<button type="button" class="btn btn-danger btn-block" id="btn-wipe" data-action="delete-all-records" style="margin-top:8px;"' + (recs.length ? "" : " disabled") + '>모든 기록 삭제 (' + recs.length + '건)</button></div>' +
+      '<div class="card"><h4 class="card-title">진단</h4><span class="muted">문제가 있으면 아래 요약을 스크린샷으로 보내 주세요.</span><table class="summary-table" style="margin-top:6px"><tbody>' +
+      '<tr><td>주소</td><td>' + esc(location.href.length > 80 ? location.href.slice(0, 80) + "…" : location.href) + '</td></tr><tr><td>Web Bluetooth</td><td>' + (navigator.bluetooth ? "있음" : "없음 – Bluefy로 열어야 함") + '</td></tr>' +
+      '<tr><td>보안 컨텍스트</td><td>' + (window.isSecureContext ? "예" : "아니오 (file/http)") + '</td></tr><tr><td>지금 상태</td><td id="phase">' + esc(phase()) + '</td></tr></tbody></table>' +
+      '<pre class="diag-pre" id="diag" style="max-height:none; margin-top:8px;">(준비 중)</pre><div class="btn-grid-2" style="margin-top:8px;"><button type="button" class="btn btn-outline btn-compact" id="btn-diag" data-action="diag-refresh">진단 새로고침</button></div>' +
+      '<h4 class="card-title" style="margin-top:10px;">받은 줄 (원문)</h4><pre class="diag-pre" id="log" aria-live="off">' + esc(lines.join("\n") || "(없음)") + '</pre></div>';
   }
-
-  // =========================================================== 진단 (설정 아래)
-  $("e-url").textContent = location.href.length > 80 ? location.href.slice(0, 80) + "…" : location.href;
-  $("e-ble").textContent = navigator.bluetooth ? "있음" : "없음 – Bluefy로 열어야 함";
-  $("e-sec").textContent = window.isSecureContext ? "예" : "아니오 (file/http)";
-  function secs(d) { return Math.round((Date.now() - d.getTime()) / 1000); }
+  function collectSettings() {
+    function num(id, min, max, d) { var e = $(id); if (!e) return d; var v = parseInt(e.value, 10); if (isNaN(v)) v = d; return Math.max(min, Math.min(max, v)); }
+    var s = S(), t = $("schoolWifiInput");
+    s.interval = num("scanIntervalNum", 5, 300, s.interval); s.bleThr = num("bleThrNum", -100, -30, s.bleThr); s.baselineScans = num("baselineScansNum", 1, 30, s.baselineScans);
+    var sl = $("rssiSlider"); if (sl) s.thr = parseInt(sl.value, 10);
+    var cb = $("chkBle"); if (cb) s.bleOn = cb.checked;
+    if (t) s.exceptions = t.value.split("\n").map(function (x) { return x.trim(); }).filter(Boolean);
+    saveStore();
+  }
   function phase() {
     if (!connected) return "연결 안 됨";
-    if (scanStartAt) return "스캔 진행 중 (" + secs(scanStartAt) + "초 경과" + (diag.prog ? ", 마지막 단계 " + diag.prog : "") + ")";
-    if (!diag.helloAt && !SIM) return "HELLO 기다리는 중 (연결 후 " + (diag.connTime ? secs(diag.connTime) : 0) + "초)";
+    if (scanStartAt) return "스캔 진행 중 (" + Math.round((Date.now() - scanStartAt.getTime()) / 1000) + "초 경과" + (diag.prog ? ", 마지막 단계 " + diag.prog : "") + ")";
+    if (!diag.helloAt && !SIM) return "HELLO 기다리는 중 (연결 후 " + (diag.connTime ? Math.round((Date.now() - diag.connTime.getTime()) / 1000) : 0) + "초)";
     return diag.scans.length ? "스캔 완료 (대기 중)" : "HELLO 받음, 첫 스캔 기다리는 중";
   }
   function renderDiag() {
-    if (view !== "settings") return;
-    $("phase").textContent = phase();
+    var el = $("diag"); if (!el || view !== "settings") return;
+    var ph = $("phase"); if (ph) ph.textContent = phase();
     var S2 = window.SWINFO || {}, L = [];
     L.push("앱 v" + window.APP_VERSION + (SIM ? " (시뮬레이터)" : "") + "   " + new Date().toLocaleString("ko-KR"));
-    L.push("주소: " + location.href.slice(0, 60)); L.push("isSecureContext: " + window.isSecureContext);
     L.push("serviceWorker in navigator: " + S2.supported + " / SW 등록: " + (S2.reg || "?") + (S2.err ? " / 오류: " + S2.err : ""));
     L.push("navigator.bluetooth: " + !!navigator.bluetooth + " / share: " + !!navigator.share + " / canShare: " + !!navigator.canShare + " / clipboard: " + !!(navigator.clipboard && navigator.clipboard.writeText));
     L.push("localStorage: " + (lsOk ? "사용 가능" : "사용 불가") + " / IndexedDB: " + idbState + " / 기록 " + recs.length + "건");
@@ -750,9 +2724,28 @@
     L.push("-- 스캔별 최근 10회 --");
     if (!diag.scans.length) L.push("(스캔 없음)");
     diag.scans.forEach(function (c) { L.push("#" + c.n + " " + c.at + " 받음 W" + c.wn + "/B" + c.bn + (c.ew === null ? "" : " END W" + c.ew + "/B" + c.eb) + " → " + c.res); });
-    $("diag").textContent = L.join("\n");
+    el.textContent = L.join("\n");
   }
-  $("btn-diag").onclick = renderDiag; window.addEventListener("swinfo", renderDiag);
+  window.addEventListener("swinfo", renderDiag);
+
+  // =========================================================== 11. 도움말 / 한계
+  function rHelp() {
+    return '<div class="card"><h4 class="card-title">사용 순서 4단계 (아이폰 1대 순회)</h4><ol class="step-list">' +
+      '<li class="step-item"><span class="step-num">1</span><span><strong>연결:</strong> Bluefy에서 인터넷 연결 상태로 페이지를 열고 ESP32-C5 보드를 연결합니다.</span></li>' +
+      '<li class="step-item"><span class="step-num">2</span><span><strong>기준선 저장:</strong> 시험 전 빈 교실마다 여러 번(기본 5회) 누적 스캔으로 교실별 기준선을 만듭니다.</span></li>' +
+      '<li class="step-item"><span class="step-num">3</span><span><strong>시험 중 점검:</strong> 교실을 순회하며 새 Wi-Fi(' + S().thr + 'dBm, ' + S().consec + '회 연속)와 가까운 BLE(' + S().bleThr + 'dBm, +N대)를 확인합니다.</span></li>' +
+      '<li class="step-item"><span class="step-num">4</span><span><strong>결과 기록·내보내기:</strong> 확인함/오탐/조치함과 메모를 남기고 공유 시트·CSV·스크린샷으로 내보냅니다.</span></li></ol></div>' +
+      '<div class="card"><h4 class="card-title">못 잡는 경우 (필수 한계)</h4><ul class="limit-list" role="list">' +
+      '<li class="limit-item"><strong>1. 꺼진 기기</strong>전원이 꺼진 휴대폰·이어폰은 신호를 내지 않아 잡지 못합니다. (단, 꺼진 아이폰의 \'나의 찾기\' 신호는 오히려 오탐이 될 수 있습니다.)</li>' +
+      '<li class="limit-item"><strong>2. LTE / 5G만 켠 폰</strong>Wi-Fi와 블루투스를 모두 끄고 이동통신(LTE/5G)만 켠 휴대폰은 이 장비로 감지할 수 없습니다.</li>' +
+      '<li class="limit-item"><strong>3. 주소 랜덤화 (MAC 변경)</strong>최신 휴대폰은 블루투스·Wi-Fi 주소를 수시로 바꿉니다. BLE는 특정 기기 추적이 아니라 가까운 기기(' + S().bleThr + 'dBm 이상) 수("+N대") 비교로만 참고합니다.</li></ul>' +
+      '<p class="muted" style="margin:0;">※ 점검 결과는 <strong>참고용이며 최종 판단은 감독관</strong>에게 있습니다. 전파 차단기(재밍)는 불법이므로 절대 사용하지 않습니다.</p></div>' +
+      '<div class="card"><h4 class="card-title">문제 해결</h4><div style="font-size:12.5px; display:flex; flex-direction:column; gap:7px; color:var(--text-secondary);">' +
+      '<div><strong>• 연결 끊김:</strong> 화면이 꺼지거나 Bluefy가 뒤로 가면 끊깁니다. 아이폰 자동 잠금을 "안 함"으로 두고 <strong>[보드 연결]</strong>을 다시 누르세요.</div>' +
+      '<div><strong>• 0개 잡힘:</strong> ESP32-C5 보드의 보조배터리 전원·LED를 확인하고 <strong>[지금 스캔]</strong>을 누르거나 보드 전원을 껐다 켜세요.</div>' +
+      '<div><strong>• 오프라인 열기 불가:</strong> Bluefy에서는 페이지를 인터넷으로 열어야 합니다. 점검 데이터 자체는 서버로 보내지 않고 이 아이폰에만 저장됩니다.</div></div></div>' +
+      '<button type="button" class="btn btn-primary btn-block" data-nav="' + (prevView && prevView !== "help" ? prevView : "home") + '">닫기</button>';
+  }
 
   // =========================================================== 개발용 시뮬레이터 (?sim=1 일 때만)
   var simSc = "empty", simN = 0;
@@ -777,22 +2770,132 @@
   }
   function simSend(cmd) { logLine("[폰→시뮬] " + cmd); if (cmd === "SCAN") setTimeout(simScan, 30); return Promise.resolve(); }
   function simCard() {
-    var sel = h("select", { id: "sim-sc", "aria-label": "시뮬레이터 상황", onchange: function (e) { simSc = e.target.value; } },
-      h("option", { value: "empty", text: "빈 교실 (기준선과 같음)", selected: simSc === "empty" }), h("option", { value: "hotspot", text: "새 핫스팟 등장", selected: simSc === "hotspot" }));
-    return h("section", { class: "card" }, h("h2", { text: "개발용 시뮬레이터 (?sim=1)" }),
-      h("p", { class: "muted", text: "가짜 보드 줄을 실제 파서에 넣습니다. 실제 점검에서는 보이지 않습니다." }), sel,
-      h("div", { class: "row", style: "margin-top:8px" }, h("button", { class: "sub", id: "sim-scan", text: "가짜 스캔 1회", onclick: function () { simScan(); } })));
+    return '<details class="card sim-card"><summary>개발용 시뮬레이터 (?sim=1)</summary><p class="muted">가짜 보드 줄을 실제 파서에 넣습니다. 실제 점검에서는 보이지 않습니다.</p>' +
+      '<select id="sim-sc" class="text-input" aria-label="시뮬레이터 상황"><option value="empty"' + (simSc === "empty" ? " selected" : "") + '>빈 교실 (기준선과 같음)</option><option value="hotspot"' + (simSc === "hotspot" ? " selected" : "") + '>새 핫스팟 등장</option></select>' +
+      '<button type="button" class="btn btn-outline btn-block" id="sim-scan" data-action="sim-scan" style="margin-top:8px;">가짜 스캔 1회</button></details>';
   }
   if (SIM) {
-    $("title").textContent = "점검 (시뮬레이터)";
     window.__sim = { scan: simScan, scenario: function (s) { simSc = s; }, buildCsv: buildCsv, store: function () { return store; }, recs: function () { return recs; },
-      ins: function () { return ins; }, ready: recsLoaded };
+      ins: function () { return ins; }, view: function () { return view; }, ready: recsLoaded, go: go };
   }
 
+  // =========================================================== 이벤트 (위임)
+  function selectRoom(id) {
+    store.sel = id; saveStore(); var r = room(id);
+    if (r && !r.baseline) toast(r.name + " 교실은 기준선이 없습니다. 빈 교실에서 기준선을 먼저 만드세요.");
+    render();
+  }
+  function startInspectFor(id) {
+    var r = room(id); if (!r) { toast("교실을 먼저 고르세요."); return; }
+    if (!r.baseline) { toast(r.name + " 교실의 기준선이 없습니다. 먼저 기준선을 만드세요."); render(); return; }
+    if (ins && ins.roomId !== id) { toast("진행 중인 " + ins.name + " 점검을 먼저 끝내세요."); go("inspect"); return; }
+    if (ins) { go("inspect"); return; }
+    inspectStart(id);
+  }
+  var ACTIONS = {
+    "connect-board": connect, "disconnect-board": disconnect,
+    "scan-now": function () { diag.scanSentAt = new Date(); send("SCAN"); toast("스캔 요청을 보냈습니다."); },
+    "open-add-room": function () { $("newRoomNameInput").value = ""; if (addDlg.showModal) { addDlg.showModal(); setTimeout(function () { $("newRoomNameInput").focus(); }, 50); } else { var n = window.prompt("새 교실 이름"); if (n) addRoom(n); } },
+    "make-baseline": function () { var r = activeRoom(); if (!r) { toast("교실을 먼저 고르세요."); return; } blOpen(r.id); },
+    "start-inspect": function () { var r = activeRoom(); if (!r) { toast("교실을 먼저 고르세요."); return; } startInspectFor(r.id); },
+    "start-inspect-select": function () { var s = $("ins-room"); if (s) { store.sel = s.value; saveStore(); startInspectFor(s.value); } },
+    "baseline-start": function () { if (!bl) return; bl.active = true; startBoard(); render(); },
+    "baseline-stop": function () { if (bl) { bl.active = false; render(); } },
+    "baseline-save": function () { if (bl) blSave(); },
+    "baseline-cancel": function () { bl = null; go("home"); },
+    "toggle-pause": function () { if (!ins) return; ins.paused = !ins.paused; send(ins.paused ? "AUTO:0" : "AUTO:1"); render(); },
+    "finish-inspect": function () { if (ins) inspectEnd(); },
+    "save-signal-memo": function () { saveSignalMemo(true); },
+    "add-to-baseline": function () {
+      if (!ins || !selSig || selSig.kind !== "wifi" || !ins.items[selSig.key]) return; var it = ins.items[selSig.key], r = room(ins.roomId);
+      askConfirm("기준선에 추가할까요?", (it.name || "(숨김 이름)") + " 신호를 " + r.name + " 기준선에 넣습니다. 이후 점검에서 이 신호는 새 신호로 뜨지 않습니다.", "추가", false).then(function (ok) {
+        if (!ok) return; r.baseline.wifi.push({ bssid: it.key, ssid: it.name, ch: it.ch, max: it.max, n: it.count }); delete ins.items[it.key]; saveStore(); toast("기준선에 추가했습니다."); go("inspect"); });
+    },
+    "save-summary": function () { var r = curRec(); if (!r) return; var m = $("summaryMemoInput"); if (m) r.note = m.value; putRec(r).then(function () { toast("저장했습니다."); }); },
+    "go-export-current": function () { var m = $("summaryMemoInput"), r = curRec(); if (r && m) { r.note = m.value; putRec(r); } expScope = "current"; expRecId = recId; go("export"); },
+    "go-export-all": function () { expScope = "all"; go("export"); },
+    "delete-this-record": function () { var r = curRec(); if (!r) return; askConfirm("이 기록을 삭제할까요?", r.room + " " + fdt(r.start) + " 점검 기록을 삭제합니다. 되돌릴 수 없습니다.").then(function (ok) { if (ok) delRecs([r.id]).then(function () { go("history"); }); }); },
+    "delete-selected-records": function () {
+      var ids = sortedRecs().filter(function (r) { return recSel[r.id]; }).map(function (r) { return r.id; }); if (!ids.length) return;
+      askConfirm("선택한 기록을 삭제할까요?", "기록 " + ids.length + "건을 삭제합니다. 되돌릴 수 없습니다.").then(function (ok) { if (ok) { recSel = {}; delRecs(ids).then(render); } });
+    },
+    "export-share": function () { runExport(doShare); }, "export-copy": function () { runExport(doCopy); }, "export-download": function () { runExport(doDownload); },
+    "proctor-dec": function () { S().teacher = Math.max(0, S().teacher - 1); saveStore(); var e = $("proctorVal"); if (e) e.textContent = S().teacher + "대"; },
+    "proctor-inc": function () { S().teacher = Math.min(30, S().teacher + 1); saveStore(); var e = $("proctorVal"); if (e) e.textContent = S().teacher + "대"; },
+    "save-settings": function () { collectSettings(); toast("설정을 저장했습니다."); },
+    "delete-baseline": function () { var r = activeRoom(); if (!r || !r.baseline) return; askConfirm("기준선을 삭제할까요?", r.name + " 교실의 기준선을 삭제합니다. 다시 만들어야 점검할 수 있습니다.").then(function (ok) { if (ok) { r.baseline = null; saveStore(); render(); } }); },
+    "delete-room": function () { var r = activeRoom(); if (!r) return; askConfirm("교실을 삭제할까요?", r.name + " 교실과 기준선을 삭제합니다. 이 교실의 점검 기록은 남습니다.").then(function (ok) { if (ok) { store.rooms = store.rooms.filter(function (x) { return x !== r; }); store.sel = null; saveStore(); render(); } }); },
+    "delete-all-records": function () { askConfirm("모든 기록을 삭제할까요?", "저장된 점검 기록 " + recs.length + "건을 모두 삭제합니다. 되돌릴 수 없습니다.", "모두 삭제").then(function (ok) { if (ok) { recSel = {}; clearRecs().then(function () { toast("모든 기록을 삭제했습니다."); render(); }); } }); },
+    "diag-refresh": renderDiag, "sim-scan": function () { simScan(); }
+  };
+  function addRoom(name) {
+    var n = (name || "").trim(); if (!n) { toast("교실 이름을 입력하세요."); return; }
+    if (store.rooms.some(function (r) { return r.name === n; })) { toast("같은 이름의 교실이 있습니다."); return; }
+    var r = { id: uid(), name: n, baseline: null }; store.rooms.push(r); store.sel = r.id; saveStore(); toast(n + " 교실을 추가했습니다. 빈 교실에서 기준선을 만드세요."); render();
+  }
+  $("addRoomForm").addEventListener("submit", function (e) { var v = e.submitter && e.submitter.value; if (v === "add") { var inp = $("newRoomNameInput"); if (!inp.value.trim()) { e.preventDefault(); toast("교실 이름을 입력하세요."); return; } addRoom(inp.value); } });
+  function saveSignalMemo(show) {
+    var m = $("signalMemoInput"); if (!m || !selSig) return;
+    if (selSig.kind === "ble") { if (ins) ins.bleItem.memo = m.value; } else if (ins && ins.items[selSig.key]) ins.items[selSig.key].memo = m.value;
+    if (show) toast("메모를 저장했습니다.");
+  }
+  function setStatus(s) {
+    saveSignalMemo(false); var tgt = selSig && selSig.kind === "ble" ? ins && ins.bleItem : ins && selSig && ins.items[selSig.key]; if (!tgt) return;
+    tgt.status = tgt.status === s ? "" : s; render();
+  }
+
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest("[data-nav],[data-action],[data-tab],[data-select-room],[data-open-signal],[data-all-filter],[data-all-sort],[data-open-record],[data-theme-set],[data-set-status],[data-rec-status]");
+    if (!t) return;
+    if (typing()) document.activeElement.blur();   // 버튼을 누르면 입력 칸을 먼저 닫아(저장되고) 화면이 바뀔 수 있게 한다
+    if (t.dataset.tab) { go(t.dataset.tab === "history" ? "history" : t.dataset.tab); return; }
+    if (t.dataset.nav) { if (t.dataset.nav === "help") showHelp(); else go(t.dataset.nav); return; }
+    if (t.dataset.action) { var f = ACTIONS[t.dataset.action]; if (f) f(); return; }
+    if (t.dataset.selectRoom) { selectRoom(t.dataset.selectRoom); return; }
+    if (t.dataset.openSignal) { var p = t.dataset.openSignal.split("|"); selSig = { kind: p[0], key: p.slice(1).join("|") }; go("detail"); return; }
+    if (t.dataset.allFilter) { allFilter = t.dataset.allFilter; refreshAllList(); return; }
+    if (t.dataset.allSort) { allSort = t.dataset.allSort; refreshAllList(); return; }
+    if (t.dataset.openRecord) { recId = t.dataset.openRecord; expRecId = recId; go("summary"); return; }
+    if (t.dataset.themeSet) {
+      var v = t.dataset.themeSet; try { if (v === "system") localStorage.removeItem("insp.theme"); else localStorage.setItem("insp.theme", v); } catch (x) {}
+      document.querySelector('meta[name="color-scheme"]').content = v === "system" ? "light dark" : v; render(); return;
+    }
+    if (t.dataset.setStatus) { setStatus(t.dataset.setStatus); return; }
+    if (t.dataset.recStatus) {
+      var q2 = t.dataset.recStatus.split("|"), r = curRec(); if (!r) return; var it = r.items[parseInt(q2[0], 10)]; if (!it) return;
+      it.status = it.status === q2[1] ? "" : q2[1]; putRec(r); render();
+    }
+  });
+  document.addEventListener("change", function (e) {
+    var t = e.target;
+    if (t.dataset && t.dataset.toggleRec) { recSel[t.dataset.toggleRec] = t.checked; render(); return; }
+    if (t.name === "expScope") { expScope = t.value; render(); return; }
+    if (t.name === "expFmt") { expFmt = t.value; render(); return; }
+    if (t.name === "scanInterval") { S().interval = parseInt(t.value, 10); saveStore(); render(); return; }
+    if (t.name === "consecCount") { S().consec = parseInt(t.value, 10); saveStore(); return; }
+    if (t.id === "chkBle" || t.id === "rssiSlider" || t.id === "scanIntervalNum" || t.id === "bleThrNum" || t.id === "baselineScansNum" || t.id === "schoolWifiInput") {
+      collectSettings();
+      if (t.id === "scanIntervalNum") document.querySelectorAll('input[name="scanInterval"]').forEach(function (r) { r.checked = parseInt(r.value, 10) === S().interval; });
+      toast("저장했습니다."); return;
+    }
+    if (t.id === "signalMemoInput") { saveSignalMemo(false); return; }
+    if (t.id === "summaryMemoInput") { var r = curRec(); if (r) { r.note = t.value; putRec(r); } return; }
+    if (t.dataset && t.dataset.itemMemo != null) { var r2 = curRec(); if (r2 && r2.items[parseInt(t.dataset.itemMemo, 10)]) { r2.items[parseInt(t.dataset.itemMemo, 10)].memo = t.value; putRec(r2); } return; }
+    if (t.id === "ins-room") { store.sel = t.value; saveStore(); return; }
+    if (t.id === "sim-sc") { simSc = t.value; }
+  });
+  document.addEventListener("input", function (e) {
+    var t = e.target;
+    if (t.id === "allSignalSearch") { allSearch = t.value; refreshAllList(); }       // 목록만 갱신, 검색 칸은 그대로
+    else if (t.id === "rssiSlider") { var l = $("rssiSliderVal"); if (l) l.textContent = t.value + " dBm"; }
+    else if (t.id === "signalMemoInput") saveSignalMemo(false);
+  });
+
   // =========================================================== 시작
-  $("ver").textContent = "v" + window.APP_VERSION;
-  document.querySelectorAll(".tabs button").forEach(function (b) { b.onclick = function () { show(b.dataset.tab); }; });
-  setInterval(function () { if (ins && view === "inspect") { var m = $("ins-meta"); if (m) m.textContent = "경과 " + dur(Date.now() - ins.start) + " · 스캔 " + ins.scans + "회 · 마지막 " + (ins.lastAt ? hms(new Date(ins.lastAt)) : "-"); } if (view === "settings") renderDiag(); }, 1000);
+  setInterval(function () {
+    if (ins && view === "inspect") { var m = $("ins-elapsed"); if (m) m.textContent = dur(Date.now() - ins.start); }
+    if (view === "settings") renderDiag();
+  }, 1000);
   render();
 })();
 </script>
